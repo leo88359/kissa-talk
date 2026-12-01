@@ -529,7 +529,7 @@ window.KT = window.KT || {};
       alert('This browser cannot use the microphone here. Please use Chrome, and open the app from https:// or by double-clicking index.html.');
       return;
     }
-    const voice = s.voiceMode === 'daily' ? KT.voiceOfToday() : s.voiceMode;
+    const voice = KT.voiceFor(roleById(p.roleId, p.lang), s.voiceMode);
     const session = {
       id: 's' + Date.now(),
       startedAt: new Date().toISOString(),
@@ -556,7 +556,8 @@ window.KT = window.KT || {};
     }
 
     const systemPrompt = KT.buildSystemPrompt({
-      lang: p.lang, roleId: p.roleId, topic: p.topic, pace: p.pace, userName: s.userName, profile: s.profile, memory: ''
+      lang: p.lang, roleId: p.roleId, topic: p.topic, pace: p.pace, userName: s.userName, profile: s.profile, memory: '',
+      voiceGender: KT.VOICE_GENDER[voice]
     });
     c.live = new KT.LiveClient({
       apiKey: s.apiKey, model: s.liveModel, voice, systemPrompt,

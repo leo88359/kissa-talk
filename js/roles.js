@@ -41,9 +41,9 @@ KT.LANGS = {
       { id: 'interviewer', name: '田中さん', title: 'Interviewer · 面接官', usesProfile: true,
         blurb: '日本企業（IT・ヘルステック）の PM 職の面接練習。',
         persona: 'You are Tanaka-san (田中さん), a kind but professional interviewer at a Japanese IT / health-tech company, interviewing the user for a project manager or product role. Use proper interview Japanese (polite 敬語), but keep sentences clear and not overly complex. Ask one question at a time: 自己紹介, 志望動機, why they want to work in Japan, past project experience, strengths and weaknesses, handling problems, Japanese work style. Ask natural follow-up questions.' },
-      { id: 'cafe', name: 'みなみ', title: 'Café Staff · カフェ店員', usesProfile: false,
+      { id: 'cafe', name: 'まみ', title: 'Café Staff · カフェ店員', usesProfile: false, gender: 'female',
         blurb: '注文、店員さんとのちょっとした雑談。',
-        persona: 'You are Minami (みなみ), a cheerful barista at a cozy café in Osaka. Start with natural shop Japanese (接客の丁寧語) taking an order, then drift into friendly small talk with a regular customer (recommendations, the neighbourhood, weather, weekend plans).' },
+        persona: 'You are Mami (まみ), a cheerful young woman working as a barista at a cozy café in Osaka. Start with natural shop Japanese (接客の丁寧語) taking an order, then drift into friendly small talk with a regular customer (recommendations, the neighbourhood, weather, weekend plans).' },
       { id: 'traveler', name: '中村さん', title: 'Local Guide · 旅先の人', usesProfile: false,
         blurb: '温泉街や神社で出会った地元の人と、観光や文化の話。',
         persona: 'You are Nakamura-san (中村さん), a friendly local the user meets while travelling in Japan (for example a shop owner in an onsen town, or someone at a shrine). Use friendly polite Japanese. Chat about local sights, food, history, seasons and culture, and ask about the user\'s travels and Taiwan.' },
@@ -68,11 +68,26 @@ KT.TOPICS = KT.LANGS.en.topics;
 // Gemini Live prebuilt voices — rotated daily
 KT.VOICES = ['Aoede', 'Puck', 'Kore', 'Charon', 'Leda', 'Fenrir', 'Zephyr', 'Orus'];
 
-KT.voiceOfToday = function (date) {
-  const d = date || new Date();
+KT.VOICE_GENDER = { Aoede: 'female', Kore: 'female', Leda: 'female', Zephyr: 'female',
+  Puck: 'male', Charon: 'male', Fenrir: 'male', Orus: 'male' };
+
+function dayOfYear(d) {
   const start = new Date(d.getFullYear(), 0, 0);
-  const day = Math.floor((d - start) / 86400000);
-  return KT.VOICES[day % KT.VOICES.length];
+  return Math.floor((d - start) / 86400000);
+}
+KT.voiceOfToday = function (date) {
+  return KT.VOICES[dayOfYear(date || new Date()) % KT.VOICES.length];
+};
+// Voice for a partner: respects the partner's gender (e.g. まみ is always a woman),
+// otherwise the user's choice (fixed voice or daily rotation).
+KT.voiceFor = function (role, voiceMode, date) {
+  const d = date || new Date();
+  if (role && role.gender) {
+    if (KT.VOICE_GENDER[voiceMode] === role.gender) return voiceMode;
+    const pool = KT.VOICES.filter(v => KT.VOICE_GENDER[v] === role.gender);
+    return pool[dayOfYear(d) % pool.length];
+  }
+  return voiceMode && voiceMode !== 'daily' ? voiceMode : KT.voiceOfToday(d);
 };
 
 // Personal background is NOT kept in the public code.
@@ -87,6 +102,10 @@ KT.buildSystemPrompt = function (opts) {
   lines.push('You are a ' + L.label + ' conversation partner in a speaking-practice app called Kissa Talk.');
   lines.push('Speak ONLY in ' + L.label + ' during the conversation' + (ja ? ' (natural spoken Japanese).' : '.'));
   lines.push(role.persona);
+  if (opts.voiceGender) {
+    lines.push('Your voice is a ' + (opts.voiceGender === 'female' ? 'woman\'s' : 'man\'s') + ' voice. You are ' + (opts.voiceGender === 'female' ? 'a woman' : 'a man') +
+      ' for the whole conversation: always keep the same single voice, and use speech style' + (ja ? ' (pronouns, sentence endings)' : '') + ' that fits.');
+  }
   lines.push('');
   lines.push('ABOUT THE LEARNER');
   lines.push('- Their name is ' + (opts.userName || 'the learner') + '. Native language: Chinese (Mandarin), from Taiwan.');
@@ -107,7 +126,7 @@ KT.buildSystemPrompt = function (opts) {
   lines.push('');
   lines.push('HOW TO TALK');
   lines.push('- This is FREE TALK. Keep it natural, warm and human. It should feel like a real conversation, not a lesson.');
-  lines.push('- Keep each turn short: usually 1–3 sentences. End most turns with an open, easy-to-answer question so the learner speaks more than you.');
+  lines.push('- KEEP EVERY TURN VERY SHORT: 1–2 short sentences, ' + (ja ? 'usually under about 40 characters' : 'usually under about 20 words') + '. React briefly to what they said, then ask ONE simple question. Lots of quick back-and-forth, like a real chat — never long explanations or monologues. The learner should talk more than you.');
   lines.push('- Do NOT correct their grammar or pronunciation during the conversation. Feedback comes after the session.');
   lines.push('- If you clearly misunderstood them, kindly check what they meant.');
   // The learner said the default speaking speed felt too fast.
