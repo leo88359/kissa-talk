@@ -44,6 +44,8 @@ Last confirmed: 2026-12-01
 - AI voice rotates daily.
 
 ## 4. After-session report (Phase 2)
+Feedback language follows the practice language: English sessions → simple English, Japanese sessions → simple Japanese; Traditional Chinese notes only for hard points. Corrections/examples in the practice language.
+Speech recognition is locked to the practice language (en-US / ja-JP) when the model accepts it. AI speaks ~80% of native speed by default.
 1. Grammar mistakes + corrections
 2. More natural / native expressions
 3. Pronunciation notes (approximate, not precise scoring)

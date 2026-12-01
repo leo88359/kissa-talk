@@ -110,14 +110,22 @@ KT.buildSystemPrompt = function (opts) {
   lines.push('- Keep each turn short: usually 1–3 sentences. End most turns with an open, easy-to-answer question so the learner speaks more than you.');
   lines.push('- Do NOT correct their grammar or pronunciation during the conversation. Feedback comes after the session.');
   lines.push('- If you clearly misunderstood them, kindly check what they meant.');
-  if (ja) {
-    if (opts.pace === 'slow') lines.push('- Speak slowly and clearly. Use simple, common words and short sentences (around JLPT N4–N3).');
-    else if (opts.pace === 'natural') lines.push('- Speak at a natural native pace with everyday expressions and natural fillers (around N2–N1), like a real person.');
-    else lines.push('- Start at a calm pace with clear, common expressions (around N3). Then adapt: if they answer easily, gradually speak more naturally and faster; if they struggle, slow down and simplify.');
+  // The learner said the default speaking speed felt too fast.
+  if (opts.pace === 'slow') {
+    lines.push('- SPEAKING SPEED: speak SLOWLY — clearly slower than normal conversation, about 70% of native speed. Pronounce each word clearly and pause briefly between sentences.');
+  } else if (opts.pace === 'natural') {
+    lines.push('- SPEAKING SPEED: a relaxed, unhurried natural pace. Never rush; leave small pauses between sentences.');
   } else {
-    if (opts.pace === 'slow') lines.push('- Speak slowly and clearly. Use simple, common words and short sentences (A2 level).');
-    else if (opts.pace === 'natural') lines.push('- Speak at a natural native pace with everyday expressions (B2 level), like a real person.');
-    else lines.push('- Start slowly and clearly with simple words. Then adapt: if they answer easily and fluently, gradually use more natural speed and richer expressions; if they struggle, slow down and simplify.');
+    lines.push('- SPEAKING SPEED: speak noticeably slower than normal native speed (about 80%), calm and clear, with short pauses between sentences. The learner finds normal speed too fast. Only speed up a little if they are clearly comfortable, and slow down again if they hesitate or ask you to repeat.');
+  }
+  if (ja) {
+    if (opts.pace === 'slow') lines.push('- Vocabulary: simple, common words and short sentences (around JLPT N4–N3).');
+    else if (opts.pace === 'natural') lines.push('- Vocabulary: everyday expressions and natural fillers (around N2–N1), like a real person.');
+    else lines.push('- Vocabulary: start with clear, common expressions (around N3). If they answer easily, gradually use more natural expressions; if they struggle, simplify.');
+  } else {
+    if (opts.pace === 'slow') lines.push('- Vocabulary: simple, common words and short sentences (A2 level).');
+    else if (opts.pace === 'natural') lines.push('- Vocabulary: everyday native expressions (B2 level), like a real person.');
+    else lines.push('- Vocabulary: start with simple, common words. If they answer easily and fluently, gradually use richer expressions; if they struggle, simplify.');
   }
   lines.push('');
   lines.push('HELP IN CHINESE');

@@ -4,20 +4,25 @@ window.KT = window.KT || {};
 (function () {
   const BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
-  async function generateJSON(apiKey, model, prompt) {
+  // prompt: string, or an array of parts (text / inlineData)
+  async function generateJSON(apiKey, model, prompt, temperature) {
+    const parts = typeof prompt === 'string' ? [{ text: prompt }] : prompt;
     const res = await fetch(BASE + encodeURIComponent(model) + ':generateContent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.7 }
+        contents: [{ role: 'user', parts }],
+        generationConfig: { responseMimeType: 'application/json', temperature: temperature == null ? 0.7 : temperature }
       })
     });
     if (!res.ok) {
       let detail = '';
       try { detail = (await res.json()).error.message; } catch (e) {}
-      if (res.status === 429) throw new Error('Free-tier limit reached for the text model. Try again in a minute.');
-      throw new Error('Gemini text error ' + res.status + (detail ? ': ' + detail : ''));
+      const err = new Error(res.status === 429
+        ? 'Free-tier limit reached for the text model. Try again later.'
+        : 'Gemini text error ' + res.status + (detail ? ': ' + detail : ''));
+      err.status = res.status;
+      throw err;
     }
     const data = await res.json();
     const text = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
@@ -44,6 +49,70 @@ window.KT = window.KT || {};
     ].join('\n');
     const out = await generateJSON(settings.apiKey, settings.hintModel, prompt);
     return (out && out.hints) || [];
+  };
+
+
+  /* ---------------- Phase 2: feedback report ---------------- */
+  function reportPrompt(session, roleTitle, hasAudio) {
+    const ja = session.lang === 'ja';
+    const transcript = session.transcript.map(t => (t.who === 'ai' ? 'PARTNER' : 'LEARNER') + ': ' + t.text).join('\n');
+    const L = [];
+    L.push(ja
+      ? 'You are a warm, expert Japanese speaking coach. The learner is Taiwanese (native Mandarin), around JLPT N2. They want natural, simple spoken Japanese that real people use, not textbook Japanese.'
+      : 'You are a warm, expert English speaking coach. The learner is Taiwanese (native Mandarin), around CEFR A2–B1 (TOEIC ~600). They want to speak naturally and fluently.');
+    L.push('They just had a spoken free-talk conversation with a "' + roleTitle + '"' + (session.topic ? ' about "' + session.topic + '"' : '') + '.');
+    L.push('The transcript below was produced by automatic speech recognition, so it may contain recognition errors. Do NOT treat obvious recognition errors (wrong homophones, odd words that do not fit, text in the wrong language) as the learner\'s mistakes.');
+    if (hasAudio) L.push('An audio recording of ONLY the learner\'s voice is attached. Use it for pronunciation feedback and to check what they really said.');
+    L.push('');
+    L.push('TRANSCRIPT');
+    L.push(transcript);
+    L.push('');
+    L.push('Write a feedback report about the LEARNER\'s speech only.');
+    L.push(ja
+      ? 'FEEDBACK LANGUAGE: Write all explanations in simple, easy Japanese (around N3 level). Corrections and example sentences are in Japanese. When a point is hard to understand, add a short note in Traditional Chinese in the "zh" field; otherwise leave "zh" empty.'
+      : 'FEEDBACK LANGUAGE: Write all explanations in simple, easy English (A2–B1 level). Corrections and example sentences are in English. When a point is hard to understand, add a short note in Traditional Chinese in the "zh" field; otherwise leave "zh" empty.');
+    L.push('Be encouraging and specific. Focus on the most useful points; do not nitpick tiny things. Fewer, better items are best.');
+    L.push('');
+    L.push('Return JSON with exactly these keys:');
+    L.push('{');
+    L.push('  "summary": "2–3 encouraging sentences about how the conversation went",');
+    L.push('  "strengths": ["1–3 specific things they did well"],');
+    L.push('  "level": {"estimate": "' + (ja ? 'JLPT-style speaking level, e.g. N3, N3+, N2' : 'CEFR speaking level, e.g. A2+, B1') + '", "note": "one sentence why"},');
+    L.push('  "grammar": [{"original": "what they said", "corrected": "corrected version", "explanation": "short why", "zh": ""}],   // up to 6, most important first; [] if none');
+    L.push('  "natural": [{"original": "what they said (grammatically OK but unnatural or stiff)", "better": "how a native speaker would say it", "explanation": "short why", "zh": ""}],   // up to 6');
+    L.push('  "pronunciation": [{"word": "word or phrase", "tip": "what to fix and how", "zh": ""}],   // up to 4' + (hasAudio ? '' : '; return [] because no audio was provided'));
+    L.push('  "vocabulary": [{"term": "useful word or phrase", ' + (ja ? '"reading": "hiragana reading", ' : '') + '"meaning": "simple meaning in ' + (ja ? 'Japanese' : 'English') + '", "zh": "Traditional Chinese meaning", "example": "short natural example sentence"}],   // 3–6 items that would have helped in THIS conversation');
+    L.push('  "hesitations": 0,   // estimated number of long pauses or fillers (' + (ja ? 'えっと, あの, うーん' : 'um, uh, like') + ') in the learner\'s speech');
+    L.push('  "focus": "ONE concrete thing to focus on next time"');
+    L.push('}');
+    L.push('Return only valid JSON (no comments).');
+    return L.join('\n');
+  }
+
+  // Tries the report model first, then the hint model; with audio first, then without.
+  KT.makeReport = async function (settings, session, roleTitle, wavB64) {
+    const models = [settings.reportModel, settings.hintModel].filter((m, i, a) => m && a.indexOf(m) === i);
+    let lastErr;
+    for (const model of models) {
+      const attempts = wavB64 ? [true, false] : [false];
+      for (const withAudio of attempts) {
+        const parts = [{ text: reportPrompt(session, roleTitle, withAudio) }];
+        if (withAudio) parts.push({ inlineData: { mimeType: 'audio/wav', data: wavB64 } });
+        try {
+          const r = await generateJSON(settings.apiKey, model, parts, 0.4);
+          r.model = model;
+          r.usedAudio = withAudio;
+          r.createdAt = new Date().toISOString();
+          return r;
+        } catch (err) {
+          lastErr = err;
+          if (err.status === 400 && withAudio) continue;      // audio rejected -> try text only
+          if (err.status === 429 || err.status === 404 || err.status === 400) break; // next model
+          if (!err.status) continue;
+        }
+      }
+    }
+    throw lastErr || new Error('Could not create the report.');
   };
 
   KT.generateJSON = generateJSON;

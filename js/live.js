@@ -19,6 +19,22 @@ window.KT = window.KT || {};
       this.reconnects = 0;
     }
 
+    // Connect, locking speech recognition to the practice language when the model supports it.
+    // If the model rejects the language setting, reconnect once without it.
+    async connectSafe() {
+      try {
+        return await this.connect();
+      } catch (err) {
+        if (this.opts.languageCodes && !/API key|limit/i.test(err.message)) {
+          console.warn('Language lock not accepted, retrying without it:', err.message);
+          this.opts.languageCodes = null;
+          this.languageLockOff = true;
+          return await this.connect();
+        }
+        throw err;
+      }
+    }
+
     connect() {
       return new Promise((resolve, reject) => {
         let settled = false;
@@ -35,7 +51,7 @@ window.KT = window.KT || {};
               speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: this.opts.voice } } }
             },
             systemInstruction: { parts: [{ text: this.opts.systemPrompt }] },
-            inputAudioTranscription: {},
+            inputAudioTranscription: this.opts.languageCodes ? { languageCodes: this.opts.languageCodes } : {},
             outputAudioTranscription: {},
             contextWindowCompression: { slidingWindow: {} },
             sessionResumption: this.resumeHandle ? { handle: this.resumeHandle } : {}

@@ -138,7 +138,7 @@ window.KT = window.KT || {};
     return `<button class="row" data-session="${esc(s.id)}">
       <span class="avatar sm" data-role="${esc(r.id)}"${langAttr(s.lang)}>${esc(initials(r.name))}</span>
       <span class="row-main"><strong${langAttr(s.lang)}>${esc(r.name)} · ${esc(r.title)}${s.topic ? ' · ' + esc(s.topic) : ''}</strong>
-      <small><span class="tag ${L.id}">${esc(L.label)}</span> ${esc(fmtDate(s.startedAt))} · ${fmtTime(s.durationSec || 0)} · ${s.stats ? s.stats.words : 0} ${s.lang === 'ja' ? 'chars' : 'words'}</small></span>
+      <small><span class="tag ${L.id}">${esc(L.label)}</span>${s.report && s.report.level && s.report.level.estimate ? `<span class="tag lvl">${esc(s.report.level.estimate)}</span>` : ''} ${esc(fmtDate(s.startedAt))} · ${fmtTime(s.durationSec || 0)} · ${s.stats ? s.stats.words : 0} ${s.lang === 'ja' ? 'chars' : 'words'}</small></span>
     </button>`;
   }
 
@@ -289,17 +289,17 @@ window.KT = window.KT || {};
         <div><p class="label">${s.lang === 'ja' ? 'Chars' : 'Words'} / min</p><p class="value serif">${st.wpm || '–'}</p></div>
         <div><p class="label">Your turns</p><p class="value serif">${st.turns || 0}</p></div>
         <div><p class="label">Help asked</p><p class="value serif">${st.hints || 0}</p></div>
+        <div><p class="label">Avg / turn</p><p class="value serif">${st.turns ? Math.round(st.words / st.turns) : '–'}</p></div>
+        <div><p class="label">Longest</p><p class="value serif">${st.longest || '–'}</p></div>
+        <div><p class="label">Fillers</p><p class="value serif">${st.hesitations != null ? st.hesitations : (st.fillers != null ? st.fillers : '–')}</p></div>
       </section>
-      <section class="card soon fade">
-        <strong>Feedback report — coming in Phase 2</strong>
-        <span class="muted small">Grammar, natural expressions, pronunciation notes and new words will appear here. Your transcript is saved so it can be analysed later.</span>
-      </section>
-      <section class="fade">
-        <div class="section-head"><h2>Transcript</h2></div>
+      <div id="report"${langAttr(s.lang)}>${s.report ? reportHTML(s.report, s.lang) : reportPlaceholder(justEnded)}</div>
+      <details class="fade transcript-box">
+        <summary><h2>Transcript</h2></summary>
         <div class="transcript static"${langAttr(s.lang)}>
           ${(s.transcript || []).map(t => `<div class="line ${t.who}"><span class="who">${t.who === 'ai' ? esc(r.name) : 'You'}</span><p>${esc(t.text)}</p></div>`).join('') || '<p class="muted">No transcript.</p>'}
         </div>
-      </section>
+      </details>
       <div class="row-actions fade">
         ${justEnded ? '<button class="btn primary" data-act="again">Talk again</button>' : ''}
         <button class="btn ghost" data-act="delete">Delete</button>
@@ -309,8 +309,78 @@ window.KT = window.KT || {};
       if (!t) return;
       if (t.dataset.act === 'back') return go(justEnded ? 'home' : 'journal');
       if (t.dataset.act === 'again') return go('setup');
+      if (t.dataset.act === 'report') return generateReport(s, justEnded);
       if (t.dataset.act === 'delete' && confirm('Delete this conversation?')) { KT.store.deleteSession(s.id); go('journal'); }
     };
+    if (justEnded && !s.report && !s.reportTried) generateReport(s, true);
+  }
+
+  function reportPlaceholder(justEnded) {
+    return `<section class="card soon fade"><strong>Feedback report</strong>
+      <span class="muted small">Get grammar fixes, more natural phrasing${justEnded ? ', pronunciation notes' : ''} and new words from this conversation.</span>
+      <button class="btn ghost" data-act="report">Create report</button></section>`;
+  }
+
+  async function generateReport(s, justEnded) {
+    const box = $('#report');
+    s.reportTried = true;
+    if (box) box.innerHTML = `<section class="card brewing"><div class="cup"></div>
+      <p class="serif">Brewing your feedback…</p><p class="muted small">This usually takes 10–30 seconds.</p></section>`;
+    const settings = KT.store.getSettings();
+    const wav = KT.pendingAudio && KT.pendingAudio.id === s.id ? KT.pendingAudio.wav : null;
+    const role = roleById(s.roleId, s.lang);
+    try {
+      const rep = await KT.makeReport(settings, s, role.title + ' (' + role.name + ')', wav);
+      const fresh = KT.store.getSession(s.id) || s;
+      fresh.report = rep;
+      fresh.stats = Object.assign({}, fresh.stats, { hesitations: typeof rep.hesitations === 'number' ? rep.hesitations : (fresh.stats || {}).hesitations });
+      KT.store.saveSession(fresh);
+      const added = KT.store.addWords(rep.vocabulary, s.id, s.lang);
+      rep.wordsAdded = added;
+      if (KT.pendingAudio && KT.pendingAudio.id === s.id) KT.pendingAudio = null;
+      if (current === (justEnded ? 'summary' : 'session') && $('#report')) {
+        Object.assign(s, fresh);
+        renderSessionDetail(s, justEnded);
+      }
+    } catch (err) {
+      const b = $('#report');
+      if (b) b.innerHTML = `<section class="card notice"><strong>The report could not be created</strong>
+        <span class="small">${esc(err.message)}</span>
+        <button class="btn ghost" data-act="report">Try again</button></section>`;
+    }
+  }
+
+  function zhNote(z) { return z ? `<span class="zh" lang="zh-Hant">${esc(z)}</span>` : ''; }
+
+  function reportHTML(rep, lang) {
+    const ja = lang === 'ja';
+    const sec = (title, items, fn, empty) => `<section class="card report-sec fade"><h2>${title}</h2>` +
+      ((items && items.length) ? items.map(fn).join('') : `<p class="muted small">${empty}</p>`) + `</section>`;
+    const lvl = rep.level || {};
+    return `
+      <section class="card overview fade">
+        <div class="overview-top">
+          <div><p class="label">Feedback</p><p class="summary serif">${esc(rep.summary || '')}</p></div>
+          ${lvl.estimate ? `<div class="level"><p class="label">${ja ? 'Level (est.)' : 'Level (est.)'}</p><p class="value serif">${esc(lvl.estimate)}</p></div>` : ''}
+        </div>
+        ${lvl.note ? `<p class="muted small">${esc(lvl.note)}</p>` : ''}
+        ${(rep.strengths || []).length ? `<ul class="strengths">${rep.strengths.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      </section>
+      ${rep.focus ? `<section class="card focus fade"><p class="label">Next time, focus on</p><p class="serif">${esc(rep.focus)}</p></section>` : ''}
+      ${sec('Grammar', rep.grammar, g => `<div class="fix">
+          <p class="orig">${esc(g.original)}</p><p class="better">${esc(g.corrected)}</p>
+          <p class="why">${esc(g.explanation)}</p>${zhNote(g.zh)}</div>`, ja ? '文法のミスはほとんどありませんでした。' : 'No grammar problems worth mentioning. Nice!')}
+      ${sec('Sound more natural', rep.natural, g => `<div class="fix">
+          <p class="orig">${esc(g.original)}</p><p class="better">${esc(g.better)}</p>
+          <p class="why">${esc(g.explanation)}</p>${zhNote(g.zh)}</div>`, ja ? 'とても自然でした。' : 'Your phrasing sounded natural.')}
+      ${sec('Pronunciation', rep.pronunciation, g => `<div class="fix">
+          <p class="better">${esc(g.word)}</p><p class="why">${esc(g.tip)}</p>${zhNote(g.zh)}</div>`,
+          rep.usedAudio ? (ja ? '発音は聞き取りやすかったです。' : 'Your pronunciation was easy to understand.') : 'Pronunciation feedback needs the recording, which is only available right after a conversation.')}
+      ${sec('New words &amp; phrases' + (rep.wordsAdded ? ` <small class="saved">✓ ${rep.wordsAdded} saved to your word book</small>` : ''), rep.vocabulary, g => `<div class="vocab">
+          <p class="term">${esc(g.term)}${g.reading ? ` <span class="reading">${esc(g.reading)}</span>` : ''}</p>
+          <p class="why">${esc(g.meaning)}</p>${zhNote(g.zh)}
+          ${g.example ? `<p class="example">${esc(g.example)}</p>` : ''}</div>`, '—')}
+      <p class="center small muted">Report by ${esc(rep.model || 'Gemini')}${rep.usedAudio ? ' · with your recording' : ''}</p>`;
   }
 
   /* --- journal --- */
@@ -401,7 +471,7 @@ window.KT = window.KT || {};
 
       <button class="btn primary wide fade" data-act="save">Save</button>
       <p class="center small muted" id="saved"></p>
-      <p class="center small muted">Kissa Talk · Phase 1</p>`;
+      <p class="center small muted">Kissa Talk · Phase 2</p>`;
 
     function collect() {
       return Object.assign(KT.store.getSettings(), {
@@ -488,7 +558,10 @@ window.KT = window.KT || {};
     const systemPrompt = KT.buildSystemPrompt({
       lang: p.lang, roleId: p.roleId, topic: p.topic, pace: p.pace, userName: s.userName, profile: s.profile, memory: ''
     });
-    c.live = new KT.LiveClient({ apiKey: s.apiKey, model: s.liveModel, voice, systemPrompt });
+    c.live = new KT.LiveClient({
+      apiKey: s.apiKey, model: s.liveModel, voice, systemPrompt,
+      languageCodes: p.lang === 'ja' ? ['ja-JP'] : ['en-US']
+    });
     c.live.onAudio = (b64, rate) => { c.audio && c.audio.play(b64, rate); };
     c.live.onUserText = (t) => addText('user', t);
     c.live.onAiText = (t) => addText('ai', t);
@@ -500,7 +573,7 @@ window.KT = window.KT || {};
 
     setStatus('Connecting to ' + roleById(p.roleId, p.lang).name + '…');
     try {
-      await c.live.connect();
+      await c.live.connectSafe();
     } catch (err) {
       await c.audio.stop();
       KT.call.active = false;
@@ -655,6 +728,8 @@ window.KT = window.KT || {};
     cancelAnimationFrame(orbRaf);
     try { c.live && c.live.close(); } catch (e) {}
     const speakingSec = c.audio ? c.audio.speakingSeconds : 0;
+    let wav = null;
+    try { wav = c.audio ? c.audio.recordingWavBase64() : null; } catch (e) {}
     try { c.audio && await c.audio.stop(); } catch (e) {}
     try { wakeLock && wakeLock.release(); } catch (e) {}
     wakeLock = null;
@@ -664,13 +739,17 @@ window.KT = window.KT || {};
     s.durationSec = c.startedMs ? Math.round((Date.now() - c.startedMs) / 1000) : 0;
     const userLines = s.transcript.filter(t => t.who === 'user');
     const words = userLines.reduce((a, t) => a + countUnits(t.text, s.lang), 0);
+    const fillerRe = s.lang === 'ja' ? /えっと|ええと|あの[ー〜]?(?=[、。\s]|$)|うーん|えー/g : /\b(um+|uh+|erm|hmm+)\b/gi;
+    const fillers = userLines.reduce((a, t) => a + ((t.text.match(fillerRe) || []).length), 0);
+    const longest = userLines.reduce((m, t) => Math.max(m, countUnits(t.text, s.lang)), 0);
     s.stats = {
-      words, turns: userLines.length, hints: c.hints,
+      words, turns: userLines.length, hints: c.hints, fillers, longest,
       speakingSec: Math.round(speakingSec),
       wpm: speakingSec > 10 ? Math.round(words / (speakingSec / 60)) : null
     };
     s.endReason = reason;
     if (s.transcript.length) {
+      KT.pendingAudio = wav ? { id: s.id, wav } : null;
       KT.store.saveSession(s);
       go('summary', s.id);
     } else {

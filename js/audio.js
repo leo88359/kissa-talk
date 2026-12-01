@@ -122,6 +122,7 @@ registerProcessor('kt-capture', KTCapture);
       const handle = (pcm, level) => {
         if (this.onMicLevel) this.onMicLevel(this.muted ? 0 : level);
         if (!this.muted && level > 0.02) this.speakingSeconds += 0.1;
+        if (!this.muted) this.record(new Int16Array(pcm), level);
         if (this.muted || !this.onChunk) return;
         this.onChunk(bufToBase64(pcm));
       };
@@ -164,6 +165,41 @@ registerProcessor('kt-capture', KTCapture);
     }
 
     setMuted(m) { this.muted = m; }
+
+    // Keep only the learner's voiced parts (for pronunciation feedback), max ~5 minutes, in memory only.
+    record(chunk, level) {
+      if (!this.rec) { this.rec = []; this.recSamples = 0; this.hang = 0; this.prev = null; }
+      const voiced = level > 0.015 && !this.isPlaying();
+      const push = (c) => {
+        this.rec.push(c); this.recSamples += c.length;
+        while (this.recSamples > 16000 * 300) this.recSamples -= this.rec.shift().length;
+      };
+      if (voiced) {
+        if (this.prev && this.hang === 0) push(this.prev);
+        push(chunk); this.hang = 4;
+      } else if (this.hang > 0) {
+        push(chunk); this.hang--;
+      }
+      this.prev = chunk;
+    }
+
+    recordedSeconds() { return this.rec ? this.recSamples / 16000 : 0; }
+
+    // 16 kHz mono 16-bit WAV of the learner's voice, base64 (or null if too short)
+    recordingWavBase64() {
+      if (!this.rec || this.recSamples < 16000 * 3) return null;
+      const n = this.recSamples;
+      const buf = new ArrayBuffer(44 + n * 2);
+      const v = new DataView(buf);
+      const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      w(36, 'data'); v.setUint32(40, n * 2, true);
+      let off = 44;
+      for (const c of this.rec) { new Int16Array(buf, off, c.length).set(c); off += c.length * 2; }
+      return bufToBase64(buf);
+    }
 
     // Play a base64 PCM16 chunk. sampleRate defaults to 24000 (Gemini Live output).
     play(b64, sampleRate) {

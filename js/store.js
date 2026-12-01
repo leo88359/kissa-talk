@@ -4,6 +4,7 @@ window.KT = window.KT || {};
 (function () {
   const SETTINGS_KEY = 'kt.settings.v1';
   const SESSIONS_KEY = 'kt.sessions.v1';
+  const WORDS_KEY = 'kt.words.v1';
 
   const DEFAULT_SETTINGS = {
     apiKey: '',
@@ -43,8 +44,30 @@ window.KT = window.KT || {};
     },
     deleteSession(id) { write(SESSIONS_KEY, this.getSessions().filter(s => s.id !== id)); },
 
+    // Word & phrase book (filled by reports; flashcards come in Phase 3)
+    getWords() { return read(WORDS_KEY, []); },
+    addWords(items, sessionId, lang) {
+      const all = this.getWords();
+      const seen = new Set(all.map(w => (w.lang + '|' + w.term).toLowerCase()));
+      let added = 0;
+      (items || []).forEach(it => {
+        if (!it || !it.term) return;
+        const key = (lang + '|' + it.term).toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key); added++;
+        all.unshift({
+          id: 'w' + Date.now() + '_' + added, lang, term: it.term, reading: it.reading || '',
+          meaning: it.meaning || '', zh: it.zh || '', example: it.example || '',
+          sessionId, addedAt: new Date().toISOString(),
+          srs: { box: 0, due: new Date().toISOString() }
+        });
+      });
+      write(WORDS_KEY, all);
+      return added;
+    },
+
     exportAll() {
-      return JSON.stringify({ exportedAt: new Date().toISOString(), sessions: this.getSessions() }, null, 2);
+      return JSON.stringify({ exportedAt: new Date().toISOString(), sessions: this.getSessions(), words: this.getWords() }, null, 2);
     },
 
     // Consecutive days (ending today or yesterday) with at least one session
