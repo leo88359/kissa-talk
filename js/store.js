@@ -5,6 +5,8 @@ window.KT = window.KT || {};
   const SETTINGS_KEY = 'kt.settings.v1';
   const SESSIONS_KEY = 'kt.sessions.v1';
   const WORDS_KEY = 'kt.words.v1';
+  const MEMORY_KEY = 'kt.memory.v1';
+  const WEEKLY_KEY = 'kt.weekly.v1';
 
   const DEFAULT_SETTINGS = {
     apiKey: '',
@@ -56,7 +58,7 @@ window.KT = window.KT || {};
         if (seen.has(key)) return;
         seen.add(key); added++;
         all.unshift({
-          id: 'w' + Date.now() + '_' + added, lang, term: it.term, reading: it.reading || '',
+          id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), lang, term: it.term, reading: it.reading || '',
           meaning: it.meaning || '', zh: it.zh || '', example: it.example || '',
           sessionId, addedAt: new Date().toISOString(),
           srs: { box: 0, due: new Date().toISOString() }
@@ -66,8 +68,66 @@ window.KT = window.KT || {};
       return added;
     },
 
+    deleteWord(id) { write(WORDS_KEY, this.getWords().filter(w => w.id !== id)); },
+    dueWords(lang, now) {
+      const t = (now || new Date()).getTime();
+      return this.getWords().filter(w => w.lang === lang && new Date((w.srs || {}).due || 0).getTime() <= t);
+    },
+    // Leitner-style spaced repetition. grade: 'again' | 'good' | 'easy'
+    reviewWord(id, grade) {
+      const DAYS = [0, 1, 3, 7, 14, 30, 60];
+      const all = this.getWords();
+      const w = all.find(x => x.id === id);
+      if (!w) return;
+      const srs = w.srs || { box: 0 };
+      const now = Date.now();
+      if (grade === 'again') { srs.box = 0; srs.due = new Date(now + 10 * 60000).toISOString(); }
+      else {
+        srs.box = Math.min(DAYS.length - 1, (srs.box || 0) + (grade === 'easy' ? 2 : 1));
+        srs.due = new Date(now + DAYS[srs.box] * 86400000).toISOString();
+      }
+      srs.reviews = (srs.reviews || 0) + 1;
+      srs.last = new Date(now).toISOString();
+      w.srs = srs;
+      write(WORDS_KEY, all);
+    },
+
+    // Things the learner shared, so partners can remember them next time
+    getMemories() { return read(MEMORY_KEY, []); },
+    addMemories(items, sessionId, lang) {
+      if (!items || !items.length) return;
+      const all = this.getMemories();
+      const seen = new Set(all.map(m => m.text.toLowerCase()));
+      items.forEach((text, i) => {
+        if (!text || seen.has(String(text).toLowerCase())) return;
+        all.unshift({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text: String(text), lang, sessionId, date: new Date().toISOString() });
+      });
+      write(MEMORY_KEY, all.slice(0, 60));
+    },
+    deleteMemory(id) { write(MEMORY_KEY, this.getMemories().filter(m => m.id !== id)); },
+    memoryPrompt(limit) {
+      return this.getMemories().slice(0, limit || 12).map(m =>
+        '- (' + new Date(m.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ') ' + m.text).join('\n');
+    },
+
+    // Weekly summaries, cached per week + language
+    weekStart(d) {
+      const x = new Date(d || new Date()); x.setHours(0, 0, 0, 0);
+      x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+      return x;
+    },
+    getWeekly(lang) {
+      const key = this.weekStart().toISOString().slice(0, 10) + '|' + lang;
+      return read(WEEKLY_KEY, {})[key] || null;
+    },
+    saveWeekly(lang, data) {
+      const all = read(WEEKLY_KEY, {});
+      all[this.weekStart().toISOString().slice(0, 10) + '|' + lang] = data;
+      write(WEEKLY_KEY, all);
+    },
+
     exportAll() {
-      return JSON.stringify({ exportedAt: new Date().toISOString(), sessions: this.getSessions(), words: this.getWords() }, null, 2);
+      return JSON.stringify({ exportedAt: new Date().toISOString(), sessions: this.getSessions(), words: this.getWords(), memories: this.getMemories() }, null, 2);
     },
 
     // Consecutive days (ending today or yesterday) with at least one session

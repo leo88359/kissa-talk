@@ -78,13 +78,17 @@ window.KT = window.KT || {};
     L.push('  "summary": "2–3 encouraging sentences about how the conversation went",');
     L.push('  "strengths": ["1–3 specific things they did well"],');
     L.push('  "level": {"estimate": "' + (ja ? 'JLPT-style speaking level, e.g. N3, N3+, N2' : 'CEFR speaking level, e.g. A2+, B1') + '", "note": "one sentence why"},');
-    L.push('  "grammar": [{"original": "what they said", "corrected": "corrected version", "explanation": "short why", "zh": ""}],   // up to 6, most important first; [] if none');
-    L.push('  "natural": [{"original": "what they said (grammatically OK but unnatural or stiff)", "better": "how a native speaker would say it", "explanation": "short why", "zh": ""}],   // up to 6');
+    L.push('  "grammar": [{"original": "what they said", "corrected": "corrected version", "explanation": "short why", "zh": "", "category": "one category from the list below"}],   // up to 6, most important first; [] if none');
+    L.push('  "natural": [{"original": "what they said (grammatically OK but unnatural or stiff)", "better": "how a native speaker would say it", "explanation": "short why", "zh": "", "category": "one category from the list below"}],   // up to 6');
     L.push('  "pronunciation": [{"word": "word or phrase", "tip": "what to fix and how", "zh": ""}],   // up to 4' + (hasAudio ? '' : '; return [] because no audio was provided'));
     L.push('  "vocabulary": [{"term": "useful word or phrase", ' + (ja ? '"reading": "hiragana reading", ' : '') + '"meaning": "simple meaning in ' + (ja ? 'Japanese' : 'English') + '", "zh": "Traditional Chinese meaning", "example": "short natural example sentence"}],   // 3–6 items that would have helped in THIS conversation');
     L.push('  "hesitations": 0,   // estimated number of long pauses or fillers (' + (ja ? 'えっと, あの, うーん' : 'um, uh, like') + ') in the learner\'s speech');
-    L.push('  "focus": "ONE concrete thing to focus on next time"');
+    L.push('  "focus": "ONE concrete thing to focus on next time",');
+    L.push('  "memories": ["0–4 short facts about the learner\'s life, plans or preferences that they shared in this conversation, written in English, e.g. \'Went to Arima Onsen with a friend last weekend\'. Only things a friend would remember. Nothing about health, money or other sensitive matters. [] if none"]');
     L.push('}');
+    L.push('Mistake categories (use exactly one of these strings): ' + (ja
+      ? '助詞, 活用・時制, 敬語・丁寧さ, 語彙の選び方, 語順, 文末表現, 自然な言い方, その他'
+      : 'Verb tense, Articles (a/the), Prepositions, Plurals, Subject–verb agreement, Word order, Word choice, Missing words, Natural phrasing, Other'));
     L.push('Return only valid JSON (no comments).');
     return L.join('\n');
   }
@@ -113,6 +117,32 @@ window.KT = window.KT || {};
       }
     }
     throw lastErr || new Error('Could not create the report.');
+  };
+
+
+  /* ---------------- Phase 3: weekly summary ---------------- */
+  KT.makeWeekly = async function (settings, lang, data) {
+    const ja = lang === 'ja';
+    const prompt = [
+      ja ? 'You are a warm Japanese speaking coach for a Taiwanese learner (around JLPT N2).'
+         : 'You are a warm English speaking coach for a Taiwanese learner (around CEFR A2–B1).',
+      'Here is their practice data for this week (JSON):',
+      JSON.stringify(data),
+      '',
+      'Write a short weekly summary. ' + (ja
+        ? 'Write in simple Japanese (N3 level). Add a short Traditional Chinese note in "zh" fields only for hard points.'
+        : 'Write in simple English (A2–B1). Add a short Traditional Chinese note in "zh" fields only for hard points.'),
+      'Be specific to their data, encouraging, and practical.',
+      'Return JSON: {"headline": "one warm sentence about the week", "improved": ["1–3 things that got better or went well"], ' +
+      '"patterns": [{"text": "a recurring mistake pattern and how to fix it", "zh": ""}], "nextWeek": [{"text": "1–3 concrete goals for next week", "zh": ""}]}'
+    ].join('\n');
+    const models = [settings.reportModel, settings.hintModel].filter((m, i, a) => m && a.indexOf(m) === i);
+    let lastErr;
+    for (const m of models) {
+      try { const r = await generateJSON(settings.apiKey, m, prompt, 0.5); r.createdAt = new Date().toISOString(); r.model = m; return r; }
+      catch (e) { lastErr = e; }
+    }
+    throw lastErr;
   };
 
   KT.generateJSON = generateJSON;

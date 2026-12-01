@@ -53,7 +53,8 @@ Speech recognition is locked to the practice language (en-US / ja-JP) when the m
 5. Fluency stats: speaking time, words, words per minute, pauses
 6. Full transcript
 
-## 5. Smart organising (Phase 3)
+## 5. Smart organising (Phase 3) — done 2026-12-02
+Review tab per language. Reports tag each mistake with a fixed category so similar mistakes merge. Flashcards use Leitner boxes (1/3/7/14/30/60 days; Again = 10 min) with browser text-to-speech. Weekly summary is AI-written on request and cached per week. Reports also extract up to 4 small life facts (no sensitive topics) that partners mention later; viewable/deletable in Settings.
 - Recurring-mistake ranking (similar errors merged, e.g. "tense", "articles a/the")
 - Word & phrase book + flashcard quiz (spaced repetition)
 - Weekly summary: time practised, what improved, focus for next week

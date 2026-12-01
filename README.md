@@ -6,7 +6,7 @@
 - [x] 階段 0：專案結構、規格
 - [x] 階段 1：核心對話（角色／主題、即時語音、字幕、Hint、中文求救、計時、逐字稿）
 - [x] 階段 2：練習報告（英文回饋用英文、日文回饋用日文，難處附中文）
-- [ ] 階段 3：整理、閃卡、對話記憶
+- [x] 階段 3：Review 分頁（閃卡、常犯錯誤、每週總結、程度曲線、單字本）＋ 對話記憶
 - [ ] 階段 4：Firebase 雲端同步
 - [x] 階段 5：GitHub Pages 上線 → https://leo88359.github.io/kissa-talk/ （Claude 直接推送更新）
 - [x] 日文練習模式
@@ -42,6 +42,7 @@
 | `js/live.js` | 連接 Gemini Live（即時語音） |
 | `js/audio.js` | 麥克風收音與 AI 聲音播放 |
 | `js/gemini.js` | Hint（與之後的報告）用的文字 AI |
+| `js/review.js` | Review 分頁：閃卡、錯誤整理、每週總結、程度曲線 |
 | `js/roles.js` | 角色、主題、聲音、AI 指示 |
 | `js/store.js` | 資料儲存 |
 | `sw.js`, `manifest.webmanifest`, `icons/` | 手機安裝（PWA）用 |

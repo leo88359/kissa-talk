@@ -1,8 +1,8 @@
 /* Kissa Talk service worker — network first, cache fallback (so updates show up right away) */
-const CACHE = 'kissa-talk-v2';
+const CACHE = 'kissa-talk-v3';
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
-  './js/roles.js', './js/store.js', './js/audio.js', './js/live.js', './js/gemini.js', './js/app.js',
+  './js/roles.js', './js/store.js', './js/audio.js', './js/live.js', './js/gemini.js', './js/app.js', './js/review.js',
   './icons/icon-192.png', './icons/icon-512.png'
 ];
 

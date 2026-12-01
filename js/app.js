@@ -45,7 +45,9 @@ window.KT = window.KT || {};
     micOff: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/></svg>',
     end: '<svg viewBox="0 0 24 24"><path d="M3 14c5-4 13-4 18 0l-2 3-4-1v-2a10 10 0 0 0-6 0v2l-4 1z"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
-    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    review: '<svg viewBox="0 0 24 24"><rect x="4" y="7" width="13" height="13" rx="2"/><path d="M8 4h10a2 2 0 0 1 2 2v10"/></svg>',
+    speaker: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>'
   };
 
   /* ---------------- navigation ---------------- */
@@ -59,7 +61,7 @@ window.KT = window.KT || {};
     current = name;
     document.body.dataset.view = name;
     document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.go === name ||
-      (name === 'setup' && b.dataset.go === 'home') || (name === 'session' && b.dataset.go === 'journal')));
+      (name === 'setup' && b.dataset.go === 'home') || (name === 'session' && b.dataset.go === 'journal') || (name === 'cards' && b.dataset.go === 'review')));
     const fn = VIEWS[name];
     view().innerHTML = '';
     view().scrollTop = 0;
@@ -336,6 +338,7 @@ window.KT = window.KT || {};
       fresh.stats = Object.assign({}, fresh.stats, { hesitations: typeof rep.hesitations === 'number' ? rep.hesitations : (fresh.stats || {}).hesitations });
       KT.store.saveSession(fresh);
       const added = KT.store.addWords(rep.vocabulary, s.id, s.lang);
+      KT.store.addMemories(rep.memories, s.id, s.lang);
       rep.wordsAdded = added;
       if (KT.pendingAudio && KT.pendingAudio.id === s.id) KT.pendingAudio = null;
       if (current === (justEnded ? 'summary' : 'session') && $('#report')) {
@@ -390,10 +393,6 @@ window.KT = window.KT || {};
     view().innerHTML = `
       <h1 class="page-title fade">Journal</h1>
       <p class="lede fade">${sessions.length} conversations · ${total} minutes in total</p>
-      <section class="card soon fade">
-        <strong>Mistake patterns, word book & flashcards — Phase 3</strong>
-        <span class="muted small">They will be built automatically from the conversations below.</span>
-      </section>
       <section class="fade">${sessions.length ? sessions.map(sessionRow).join('') : '<p class="muted empty">Nothing here yet. Your first conversation is waiting.</p>'}</section>`;
     view().onclick = (e) => {
       const t = e.target.closest('[data-session]');
@@ -464,6 +463,14 @@ window.KT = window.KT || {};
       </details>
 
       <section class="card form fade">
+        <h2>What partners remember</h2>
+        <p class="muted small">After each report, small things you shared (plans, trips…) are noted so partners can bring them up next time. Delete anything you like.</p>
+        <label class="check"><input type="checkbox" id="useMemory" ${s.useMemory === false ? '' : 'checked'}> Let partners remember past conversations</label>
+        <div class="memories">${KT.store.getMemories().map(m => `<div class="mem"><span>${esc(m.text)}</span>
+          <button class="icon-btn sm" data-del-mem="${esc(m.id)}" aria-label="Delete">${ICON.close}</button></div>`).join('') || '<p class="muted small">Nothing yet.</p>'}</div>
+      </section>
+
+      <section class="card form fade">
         <h2>Your data</h2>
         <p class="muted small">Saved on this device for now. Cloud sync arrives in Phase 4.</p>
         <button class="btn ghost" data-act="export">Export as JSON</button>
@@ -471,7 +478,7 @@ window.KT = window.KT || {};
 
       <button class="btn primary wide fade" data-act="save">Save</button>
       <p class="center small muted" id="saved"></p>
-      <p class="center small muted">Kissa Talk · Phase 2</p>`;
+      <p class="center small muted">Kissa Talk · Phase 3</p>`;
 
     function collect() {
       return Object.assign(KT.store.getSettings(), {
@@ -481,6 +488,7 @@ window.KT = window.KT || {};
         voiceMode: $('#voiceMode').value,
         pace: $('#pace').value,
         duration: parseInt($('#duration').value, 10),
+        useMemory: $('#useMemory').checked,
         liveModel: $('#liveModel').value.trim() || 'gemini-3.8-live',
         hintModel: $('#hintModel').value.trim() || 'gemini-3.5-flash-lite',
         reportModel: $('#reportModel').value.trim() || 'gemini-3.8-flash'
@@ -488,6 +496,8 @@ window.KT = window.KT || {};
     }
 
     view().onclick = async (e) => {
+      const dm = e.target.closest('[data-del-mem]');
+      if (dm) { KT.store.deleteMemory(dm.dataset.delMem); dm.closest('.mem').remove(); return; }
       const t = e.target.closest('[data-act]');
       if (!t) return;
       const act = t.dataset.act;
@@ -556,7 +566,8 @@ window.KT = window.KT || {};
     }
 
     const systemPrompt = KT.buildSystemPrompt({
-      lang: p.lang, roleId: p.roleId, topic: p.topic, pace: p.pace, userName: s.userName, profile: s.profile, memory: '',
+      lang: p.lang, roleId: p.roleId, topic: p.topic, pace: p.pace, userName: s.userName, profile: s.profile,
+      memory: s.useMemory === false ? '' : KT.store.memoryPrompt(12),
       voiceGender: KT.VOICE_GENDER[voice]
     });
     c.live = new KT.LiveClient({
@@ -772,4 +783,6 @@ window.KT = window.KT || {};
   window.addEventListener('beforeunload', (e) => { if (KT.call && KT.call.active) { e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('DOMContentLoaded', boot);
   KT.go = go;
+  KT.VIEWS = VIEWS;
+  KT.ui = { $, view, esc, fmtTime, fmtDate, ICON, langAttr, roleById, zhNote: (z) => zhNote(z), setLang: (id) => setLang(id), current: () => current };
 })();
