@@ -221,7 +221,7 @@ body[data-view="call"] .view { padding-bottom: 24px; }
 .line.user p { color: var(--ink-soft); }
 .line.veiled { cursor: pointer; }
 .line.veiled p { filter: blur(6px); user-select: none; transition: filter .4s; }
-.line.veiled::after { content: 'tap to reveal'; font-size: .72rem; color: var(--muted); }
+.line.veiled::after { content: attr(data-reveal); font-size: .72rem; color: var(--muted); }
 
 .controls {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
@@ -299,7 +299,7 @@ body[data-view="call"] .view { padding-bottom: 24px; }
 .stats { grid-template-columns: repeat(3, 1fr); }
 
 /* ---------------- Phase 3: review ---------------- */
-.tabbar button { padding: 9px 13px; }
+.tabbar button { padding: 9px 13px; white-space: nowrap; }
 @media (max-width: 380px) { .tabbar button span { display: none; } .tabbar button.on span { display: inline; } }
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .btn[disabled] { opacity: .5; cursor: default; box-shadow: none; }

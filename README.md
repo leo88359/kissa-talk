@@ -9,7 +9,7 @@
 - [x] 階段 3：Review 分頁（閃卡、常犯錯誤、每週總結、程度曲線、單字本）＋ 對話記憶
 - [ ] 階段 4：Firebase 雲端同步
 - [x] 階段 5：GitHub Pages 上線 → https://leo88359.github.io/kissa-talk/ （Claude 直接推送更新）
-- [x] 日文練習模式
+- [x] 日文練習模式（切到日文時，整個介面也變日文）
 - [ ] 階段 6：APK
 
 ## 第一次使用（電腦）
@@ -43,6 +43,7 @@
 | `js/audio.js` | 麥克風收音與 AI 聲音播放 |
 | `js/gemini.js` | Hint（與之後的報告）用的文字 AI |
 | `js/review.js` | Review 分頁：閃卡、錯誤整理、每週總結、程度曲線 |
+| `js/i18n.js` | 介面文字（英文／日文），跟著練習語言切換 |
 | `js/roles.js` | 角色、主題、聲音、AI 指示 |
 | `js/store.js` | 資料儲存 |
 | `sw.js`, `manifest.webmanifest`, `icons/` | 手機安裝（PWA）用 |

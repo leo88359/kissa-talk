@@ -3,6 +3,7 @@ window.KT = window.KT || {};
 
 (function () {
   const U = () => KT.ui;
+  const T = (...a) => KT.t(...a);
   const CHART_COLOR = { en: '#2E7D55', ja: '#B5573A' }; // validated: lightness, chroma, contrast
 
   /* ---------- level scales ---------- */
@@ -48,7 +49,7 @@ window.KT = window.KT || {};
   function levelChart(points, lang) {
     const { esc } = U();
     if (points.length < 2) {
-      return `<p class="muted small">${points.length ? 'One more report and your trend line will appear here.' : 'Your level estimates from each report will appear here.'}</p>`;
+      return `<p class="muted small">${points.length ? T('chart_one') : T('chart_none')}</p>`;
     }
     const W = 320, H = 150, P = { l: 34, r: 14, t: 14, b: 24 };
     const vals = points.map(p => p.v);
@@ -77,7 +78,7 @@ window.KT = window.KT || {};
       </svg>
       <div class="chart-tip hidden"></div>
     </div>
-    <details class="table-view"><summary class="small muted">Show as table</summary>
+    <details class="table-view"><summary class="small muted">${T('show_table')}</summary>
       <table>${points.map(p => `<tr><td>${esc(p.date)}</td><td>${esc(p.label)}</td><td class="muted">${esc(p.role)}</td></tr>`).join('')}</table>
     </details>`;
   }
@@ -121,62 +122,62 @@ window.KT = window.KT || {};
       .filter(x => x.report && x.report.level && levelValue(x.report.level.estimate, lang) != null)
       .map(x => ({
         v: levelValue(x.report.level.estimate, lang), label: x.report.level.estimate,
-        date: new Date(x.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+        date: new Date(x.startedAt).toLocaleDateString(KT.locale(), { day: 'numeric', month: 'short' }),
         role: roleById(x.roleId, lang).name
       }));
 
     view().innerHTML = `
-      <h1 class="page-title fade">Review</h1>
+      <h1 class="page-title fade">${T('review')}</h1>
       <div class="lang-switch fade">
         ${Object.values(KT.LANGS).map(x => `<button class="${lang === x.id ? 'on' : ''}" data-lang="${x.id}"${langAttr(x.id)}>${esc(x.native)}</button>`).join('')}
       </div>
 
       <section class="card flash-card-intro fade">
         <div class="row-between">
-          <div><p class="label">Flashcards</p>
-            <p class="value serif">${due.length} <small>due</small></p>
-            <p class="muted small">${words.length} ${words.length === 1 ? 'word' : 'words'} in your ${esc(L.label)} word book</p></div>
+          <div><p class="label">${T('flashcards')}</p>
+            <p class="value serif">${due.length} <small>${T('due')}</small></p>
+            <p class="muted small">${T('words_in_book', words.length, KT.uiLang() === 'ja' ? (lang === 'ja' ? '日本語' : '英語') : esc(L.label))}</p></div>
           <div class="deck"><span></span><span></span><span></span></div>
         </div>
-        <button class="btn primary wide" data-act="cards" ${due.length ? '' : 'disabled'}>${due.length ? 'Start review' : (words.length ? 'All caught up ✓' : 'Words appear after your first report')}</button>
+        <button class="btn primary wide" data-act="cards" ${due.length ? '' : 'disabled'}>${due.length ? T('start_review') : (words.length ? T('caught_up') : T('words_after'))}</button>
       </section>
 
       <section class="card fade">
-        <p class="label">This week</p>
+        <p class="label">${T('this_week')}</p>
         <div class="today-row">
-          <div><p class="value serif">${weekMin} <small>min</small></p></div>
-          <div><p class="value serif">${week.length} <small>${week.length === 1 ? 'talk' : 'talks'}</small></p></div>
-          <div><p class="value serif">${week.filter(x => x.report).length} <small>reports</small></p></div>
+          <div><p class="value serif">${weekMin} <small>${T('min')}</small></p></div>
+          <div><p class="value serif">${week.length} <small>${T('talks', week.length)}</small></p></div>
+          <div><p class="value serif">${week.filter(x => x.report).length} <small>${T('reports')}</small></p></div>
         </div>
         <div id="weekly"${langAttr(lang)}>${weekly ? weeklyHTML(weekly) : ''}</div>
-        <button class="btn ghost wide" data-act="weekly" ${week.some(x => x.report) ? '' : 'disabled'}>${weekly ? 'Update weekly summary' : 'Write my weekly summary'}</button>
-        ${week.some(x => x.report) ? '' : '<p class="muted small center">Have a conversation with a report this week first.</p>'}
+        <button class="btn ghost wide" data-act="weekly" ${week.some(x => x.report) ? '' : 'disabled'}>${weekly ? T('weekly_update') : T('weekly_write')}</button>
+        ${week.some(x => x.report) ? '' : `<p class="muted small center">${T('weekly_need')}</p>`}
       </section>
 
       <section class="card fade">
-        <p class="label">Estimated speaking level</p>
-        <h2 class="chart-title">${esc(L.label)} · ${lang === 'ja' ? 'JLPT-style' : 'CEFR'} estimate per report</h2>
+        <p class="label">${T('level_h')}</p>
+        <h2 class="chart-title">${T('chart_title', KT.uiLang() === 'ja' ? (lang === 'ja' ? '日本語' : '英語') : esc(L.label), lang === 'ja')}</h2>
         ${levelChart(points, lang)}
       </section>
 
       <section class="card fade"${langAttr(lang)}>
-        <p class="label">Recurring mistakes</p>
+        <p class="label">${T('mistakes_h')}</p>
         ${patterns.length ? patterns.map(p => `
           <div class="pattern">
-            <div class="pattern-head"><strong>${esc(p.cat)}</strong><span class="muted small">${p.count}× · ${p.sessions.size} ${p.sessions.size === 1 ? 'talk' : 'talks'}</span></div>
+            <div class="pattern-head"><strong>${esc(p.cat)}</strong><span class="muted small">${T('pattern_count', p.count, p.sessions.size)}</span></div>
             <div class="bar"><span style="width:${Math.max(6, Math.round(p.count / maxCount * 100))}%; background:${CHART_COLOR[lang]}"></span></div>
             ${p.latest ? `<p class="orig small">${esc(p.latest.original || '')}</p><p class="better small">${esc(p.latest.fix || '')}</p>${zhNote(p.latest.zh)}` : ''}
-          </div>`).join('') : '<p class="muted small">Patterns appear after a few reports. Similar mistakes are grouped together.</p>'}
+          </div>`).join('') : `<p class="muted small">${T('patterns_empty')}</p>`}
       </section>
 
       <details class="card fade wordbook"${langAttr(lang)}>
-        <summary><span class="label">Word book</span> <span class="muted small">· ${words.length}</span></summary>
+        <summary><span class="label">${T('wordbook')}</span> <span class="muted small">· ${words.length}</span></summary>
         ${words.map(w => `<div class="word">
             <div><p class="term">${esc(w.term)}${w.reading ? ` <span class="reading">${esc(w.reading)}</span>` : ''}</p>
               <p class="small muted">${esc(w.meaning)}${w.zh ? ' · <span lang="zh-Hant">' + esc(w.zh) + '</span>' : ''}</p></div>
-            <span class="boxes" title="Memory strength">${[0, 1, 2, 3, 4, 5].map(i => `<i class="${(w.srs && w.srs.box > i) ? 'on' : ''}"></i>`).join('')}</span>
+            <span class="boxes" title="${T('strength')}">${[0, 1, 2, 3, 4, 5].map(i => `<i class="${(w.srs && w.srs.box > i) ? 'on' : ''}"></i>`).join('')}</span>
             <button class="icon-btn sm" data-del-word="${esc(w.id)}" aria-label="Delete">${U().ICON.close}</button>
-          </div>`).join('') || '<p class="muted small">Empty for now.</p>'}
+          </div>`).join('') || `<p class="muted small">${T('empty')}</p>`}
       </details>`;
 
     bindChart(points);
@@ -195,16 +196,16 @@ window.KT = window.KT || {};
     const { esc, zhNote } = U();
     return `<div class="weekly">
       <p class="serif headline">${esc(w.headline || '')}</p>
-      ${(w.improved || []).length ? `<p class="label">Went well</p><ul class="strengths">${w.improved.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-      ${(w.patterns || []).length ? `<p class="label">Patterns to fix</p>${w.patterns.map(x => `<p class="small">${esc(x.text)}</p>${zhNote(x.zh)}`).join('')}` : ''}
-      ${(w.nextWeek || []).length ? `<p class="label">Next week</p>${w.nextWeek.map(x => `<p class="small">→ ${esc(x.text)}</p>${zhNote(x.zh)}`).join('')}` : ''}
+      ${(w.improved || []).length ? `<p class="label">${T('went_well')}</p><ul class="strengths">${w.improved.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${(w.patterns || []).length ? `<p class="label">${T('to_fix')}</p>${w.patterns.map(x => `<p class="small">${esc(x.text)}</p>${zhNote(x.zh)}`).join('')}` : ''}
+      ${(w.nextWeek || []).length ? `<p class="label">${T('next_week')}</p>${w.nextWeek.map(x => `<p class="small">→ ${esc(x.text)}</p>${zhNote(x.zh)}`).join('')}` : ''}
     </div>`;
   }
 
   async function makeWeekly(lang, week, btn) {
     const box = document.getElementById('weekly');
     btn.disabled = true;
-    box.innerHTML = '<div class="brewing small-brew"><div class="cup"></div><p class="muted small">Looking back on your week…</p></div>';
+    box.innerHTML = `<div class="brewing small-brew"><div class="cup"></div><p class="muted small">${T('looking_back')}</p></div>`;
     const data = {
       language: KT.lang(lang).label,
       minutes: Math.round(week.reduce((a, x) => a + (x.durationSec || 0), 0) / 60),
@@ -223,7 +224,7 @@ window.KT = window.KT || {};
       box.innerHTML = `<p class="small">${KT.ui.esc(err.message)}</p>`;
     }
     btn.disabled = false;
-    btn.textContent = 'Update weekly summary';
+    btn.textContent = T('weekly_update');
   }
 
   /* ---------- Flashcards ---------- */
@@ -251,9 +252,9 @@ window.KT = window.KT || {};
         view().innerHTML = `
           <div class="topbar"><button class="icon-btn" data-act="back" aria-label="Back">${ICON.back}</button></div>
           <section class="card done-card fade"><div class="cup"></div>
-            <h1 class="page-title">All done.</h1>
-            <p class="lede">${done ? `You reviewed ${done} ${done === 1 ? 'card' : 'cards'}. They will come back right before you forget them.` : 'No cards are due right now.'}</p>
-            <button class="btn primary wide" data-act="back">Back to Review</button></section>`;
+            <h1 class="page-title">${T('all_done')}</h1>
+            <p class="lede">${done ? T('reviewed', done) : T('none_due')}</p>
+            <button class="btn primary wide" data-act="back">${T('back_review')}</button></section>`;
         return;
       }
       view().innerHTML = `
@@ -268,20 +269,20 @@ window.KT = window.KT || {};
             <p class="meaning">${esc(w.meaning)}</p>
             ${w.zh ? `<p class="zh" lang="zh-Hant">${esc(w.zh)}</p>` : ''}
             ${w.example ? `<p class="example">${esc(w.example)}</p>` : ''}` :
-            `<p class="muted small hint-text">Say what it means, then tap to check</p>`}
+            `<p class="muted small hint-text">${T('say_meaning')}</p>`}
         </section>
         ${flipped ? `<div class="grades">
-            <button class="btn ghost" data-grade="again">Again<small>soon</small></button>
-            <button class="btn primary" data-grade="good">Good<small>${nextLabel(w, 'good')}</small></button>
-            <button class="btn ghost" data-grade="easy">Easy<small>${nextLabel(w, 'easy')}</small></button>
-          </div>` : `<button class="btn primary wide" data-act="flip">Show answer</button>`}`;
+            <button class="btn ghost" data-grade="again">${T('again')}<small>${T('soon')}</small></button>
+            <button class="btn primary" data-grade="good">${T('good')}<small>${nextLabel(w, 'good')}</small></button>
+            <button class="btn ghost" data-grade="easy">${T('easy')}<small>${nextLabel(w, 'easy')}</small></button>
+          </div>` : `<button class="btn primary wide" data-act="flip">${T('show_answer')}</button>`}`;
     }
 
     function nextLabel(w, g) {
       const DAYS = [0, 1, 3, 7, 14, 30, 60];
       const box = Math.min(6, ((w.srs && w.srs.box) || 0) + (g === 'easy' ? 2 : 1));
       const d = DAYS[box];
-      return d === 1 ? '1 day' : d + ' days';
+      return T('in_days', d);
     }
 
     view().onclick = (e) => {

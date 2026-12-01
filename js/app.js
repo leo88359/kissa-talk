@@ -14,8 +14,8 @@ window.KT = window.KT || {};
   }
   function fmtDate(iso) {
     const d = new Date(iso);
-    return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' +
-      d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleDateString(KT.locale(), { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' +
+      d.toLocaleTimeString(KT.locale(), { hour: '2-digit', minute: '2-digit' });
   }
   // English: words. Japanese: kana/kanji characters (plus any Latin words).
   function countUnits(t, lang) {
@@ -23,16 +23,17 @@ window.KT = window.KT || {};
     if (lang !== 'ja') return latin;
     return (String(t).match(/[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]/g) || []).length + latin;
   }
-  function unitLabel(lang) { return lang === 'ja' ? 'Characters' : 'Words'; }
+  const T = (...a) => KT.t(...a);
+  function unitLabel(lang) { return T('s_units', lang); }
   function roleById(id, lang) { return KT.roleById(id, lang); }
   function langAttr(lang) { return lang === 'ja' ? ' lang="ja"' : ''; }
   function initials(name) { return name.replace(/^Dr\.\s*/, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2); }
   function greeting() {
     const h = new Date().getHours();
-    if (h < 5) return 'Still up';
-    if (h < 12) return 'Good morning';
-    if (h < 18) return 'Good afternoon';
-    return 'Good evening';
+    if (h < 5) return T('g_late');
+    if (h < 12) return T('g_morning');
+    if (h < 18) return T('g_afternoon');
+    return T('g_evening');
   }
 
   const ICON = {
@@ -55,11 +56,12 @@ window.KT = window.KT || {};
   function go(name, arg) {
     if (KT.call && KT.call.active && name !== 'call') {
       // Leaving a live call: ask, then the call ends and shows its summary.
-      if (window.confirm('End this conversation?')) endCall('user');
+      if (window.confirm(T('confirm_end'))) endCall('user');
       return;
     }
     current = name;
     document.body.dataset.view = name;
+    applyUiLang();
     document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.go === name ||
       (name === 'setup' && b.dataset.go === 'home') || (name === 'session' && b.dataset.go === 'journal') || (name === 'cards' && b.dataset.go === 'review')));
     const fn = VIEWS[name];
@@ -67,6 +69,15 @@ window.KT = window.KT || {};
     view().scrollTop = 0;
     window.scrollTo(0, 0);
     fn(arg);
+  }
+
+  // Interface language follows the practice language
+  function applyUiLang() {
+    const ul = KT.uiLang();
+    document.documentElement.lang = ul;
+    document.querySelectorAll('.tabbar button').forEach(b => {
+      b.innerHTML = ICON[b.dataset.icon] + '<span>' + T('tab_' + b.dataset.go) + '</span>';
+    });
   }
 
   /* ---------------- views ---------------- */
@@ -81,48 +92,48 @@ window.KT = window.KT || {};
     const recent = sessions.slice(0, 3);
     view().innerHTML = `
       <header class="hero fade">
-        <p class="eyebrow">${esc(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
-        <h1>${greeting()}, <em>${esc(s.userName || 'friend')}</em>.</h1>
-        <p class="lede">Pour a cup, take a breath, and just talk. Mistakes are welcome here.</p>
+        <p class="eyebrow">${esc(new Date().toLocaleDateString(KT.locale(), { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
+        <h1>${T('hello', greeting(), esc(s.userName || 'friend'))}</h1>
+        <p class="lede">${T('home_lede')}</p>
       </header>
 
       ${!s.apiKey ? `
       <button class="card notice fade" data-act="settings">
-        <strong>One small step first</strong>
-        <span>Add your free Gemini API key in Settings to start talking →</span>
+        <strong>${T('key_title')}</strong>
+        <span>${T('key_body')}</span>
       </button>` : ''}
 
       <section class="card today fade">
         <div class="today-row">
           <div>
-            <p class="label">Voice today</p>
+            <p class="label">${T('voice_today')}</p>
             <p class="value serif">${esc(voice)}</p>
           </div>
           <div>
-            <p class="label">This week</p>
-            <p class="value serif">${mins} <small>min</small></p>
+            <p class="label">${T('this_week')}</p>
+            <p class="value serif">${mins} <small>${T('min')}</small></p>
           </div>
           <div>
-            <p class="label">Streak</p>
-            <p class="value serif">${streak} <small>${streak === 1 ? 'day' : 'days'}</small></p>
+            <p class="label">${T('streak')}</p>
+            <p class="value serif">${streak} <small>${T('days', streak)}</small></p>
           </div>
         </div>
-        <p class="label">Today I'm practising</p>
+        <p class="label">${T('practising')}</p>
         <div class="lang-switch">
           ${Object.values(KT.LANGS).map(L => `<button class="${s.lang === L.id ? 'on' : ''}" data-lang="${L.id}"${langAttr(L.id)}>${esc(L.native)}</button>`).join('')}
         </div>
-        <button class="btn primary wide" data-act="start">Start a conversation</button>
+        <button class="btn primary wide" data-act="start">${T('start')}</button>
       </section>
 
       <section class="fade">
-        <div class="section-head"><h2>Recent conversations</h2>${sessions.length ? '<button class="link" data-act="journal">See all</button>' : ''}</div>
-        ${recent.length ? recent.map(sessionRow).join('') : '<p class="muted empty">Your conversations will gather here, like pages in a notebook.</p>'}
+        <div class="section-head"><h2>${T('recent')}</h2>${sessions.length ? `<button class="link" data-act="journal">${T('see_all')}</button>` : ''}</div>
+        ${recent.length ? recent.map(sessionRow).join('') : `<p class="muted empty">${T('recent_empty')}</p>`}
       </section>`;
     view().onclick = (e) => {
       const t = e.target.closest('[data-act],[data-session],[data-lang]');
       if (!t) return;
       if (t.dataset.session) return go('session', t.dataset.session);
-      if (t.dataset.lang) { setLang(t.dataset.lang); return VIEWS.home(); }
+      if (t.dataset.lang) { setLang(t.dataset.lang); applyUiLang(); return VIEWS.home(); }
       ({ start: () => go('setup'), settings: () => go('settings'), journal: () => go('journal') })[t.dataset.act]();
     };
   };
@@ -139,8 +150,8 @@ window.KT = window.KT || {};
     const L = KT.lang(s.lang);
     return `<button class="row" data-session="${esc(s.id)}">
       <span class="avatar sm" data-role="${esc(r.id)}"${langAttr(s.lang)}>${esc(initials(r.name))}</span>
-      <span class="row-main"><strong${langAttr(s.lang)}>${esc(r.name)} · ${esc(r.title)}${s.topic ? ' · ' + esc(s.topic) : ''}</strong>
-      <small><span class="tag ${L.id}">${esc(L.label)}</span>${s.report && s.report.level && s.report.level.estimate ? `<span class="tag lvl">${esc(s.report.level.estimate)}</span>` : ''} ${esc(fmtDate(s.startedAt))} · ${fmtTime(s.durationSec || 0)} · ${s.stats ? s.stats.words : 0} ${s.lang === 'ja' ? 'chars' : 'words'}</small></span>
+      <span class="row-main"><strong${langAttr(s.lang)}>${esc(r.name)} · ${esc(KT.roleTitle(r))}${s.topic ? ' · ' + esc(s.topic) : ''}</strong>
+      <small><span class="tag ${L.id}">${esc(KT.uiLang() === 'ja' ? (L.id === 'ja' ? '日本語' : '英語') : L.label)}</span>${s.report && s.report.level && s.report.level.estimate ? `<span class="tag lvl">${esc(s.report.level.estimate)}</span>` : ''} ${esc(fmtDate(s.startedAt))} · ${fmtTime(s.durationSec || 0)} · ${s.stats ? s.stats.words : 0} ${T('units_short', s.lang)}</small></span>
     </button>`;
   }
 
@@ -157,49 +168,49 @@ window.KT = window.KT || {};
       <div class="lang-switch fade">
         ${Object.values(KT.LANGS).map(x => `<button class="${L.id === x.id ? 'on' : ''}" data-lang="${x.id}"${langAttr(x.id)}>${esc(x.native)}</button>`).join('')}
       </div>
-      <h1 class="page-title fade">Who would you like<br>to talk with?</h1>
+      <h1 class="page-title fade">${T('setup_title')}</h1>
       <div class="roles fade">
         ${L.roles.map(r => `
           <button class="role ${pick.roleId === r.id ? 'on' : ''}" data-role-pick="${r.id}"${langAttr(L.id)}>
             <span class="avatar" data-role="${r.id}">${esc(initials(r.name))}</span>
             <strong>${esc(r.name)}</strong>
-            <small class="role-title">${esc(r.title)}</small>
+            <small class="role-title">${esc(KT.roleTitle(r))}</small>
             <small>${esc(r.blurb)}</small>
           </button>`).join('')}
       </div>
 
-      <h2 class="fade">How should it begin?</h2>
+      <h2 class="fade">${T('begin_how')}</h2>
       <div class="chips fade">
-        <button class="chip ${pick.mode === 'ai' ? 'on' : ''}" data-mode="ai">Let them start</button>
-        <button class="chip ${pick.mode === 'topic' ? 'on' : ''}" data-mode="topic">Pick a topic</button>
+        <button class="chip ${pick.mode === 'ai' ? 'on' : ''}" data-mode="ai">${T('let_start')}</button>
+        <button class="chip ${pick.mode === 'topic' ? 'on' : ''}" data-mode="topic">${T('pick_topic')}</button>
       </div>
       <div class="topics ${pick.mode === 'topic' ? '' : 'hidden'}"${langAttr(L.id)}>
         <div class="chips">
           ${L.topics.map(t => `<button class="chip soft ${pick.topic === t ? 'on' : ''}" data-topic="${esc(t)}">${esc(t)}</button>`).join('')}
         </div>
-        <input class="input" id="customTopic" placeholder="…or write your own topic" value="${L.topics.includes(pick.topic) ? '' : esc(pick.topic)}">
+        <input class="input" id="customTopic" placeholder="${T('custom_topic')}" value="${L.topics.includes(pick.topic) ? '' : esc(pick.topic)}">
       </div>
 
-      <h2 class="fade">How long?</h2>
+      <h2 class="fade">${T('how_long')}</h2>
       <div class="chips fade">
-        ${[[0, 'Open'], [5, '5 min'], [10, '10 min'], [15, '15 min']].map(([v, l]) =>
+        ${[[0, T('open')], [5, T('min_n', 5)], [10, T('min_n', 10)], [15, T('min_n', 15)]].map(([v, l]) =>
           `<button class="chip ${pick.duration === v ? 'on' : ''}" data-duration="${v}">${l}</button>`).join('')}
       </div>
 
-      <h2 class="fade">Pace</h2>
+      <h2 class="fade">${T('pace')}</h2>
       <div class="chips fade">
-        ${[['auto', 'Adapt to me'], ['slow', 'Slow & simple'], ['natural', 'Natural']].map(([v, l]) =>
+        ${[['auto', T('pace_auto')], ['slow', T('pace_slow')], ['natural', T('pace_natural')]].map(([v, l]) =>
           `<button class="chip ${pick.pace === v ? 'on' : ''}" data-pace="${v}">${l}</button>`).join('')}
       </div>
 
-      <p class="muted small fade">Tip: headphones make the conversation smoother. If you get stuck, tap <em>Hint</em> or just ask in Chinese.</p>
-      <button class="btn primary wide fade" data-act="begin">Begin</button>`;
+      <p class="muted small fade">${T('setup_tip')}</p>
+      <button class="btn primary wide fade" data-act="begin">${T('begin')}</button>`;
 
     view().onclick = (e) => {
       const t = e.target.closest('button');
       if (!t) return;
       if (t.dataset.act === 'back') return go('home');
-      if (t.dataset.lang) setLang(t.dataset.lang);
+      if (t.dataset.lang) { setLang(t.dataset.lang); applyUiLang(); }
       if (t.dataset.rolePick) pick.roleId = t.dataset.rolePick;
       if (t.dataset.mode) { pick.mode = t.dataset.mode; if (pick.mode === 'ai') pick.topic = ''; }
       if (t.dataset.topic) { pick.topic = pick.topic === t.dataset.topic ? '' : t.dataset.topic; }
@@ -226,26 +237,26 @@ window.KT = window.KT || {};
       <div class="call">
         <div class="call-head">
           <span class="avatar sm" data-role="${r.id}">${esc(initials(r.name))}</span>
-          <div${langAttr(c.session.lang)}><strong>${esc(r.name)}</strong><small>${esc(r.title)}${c.session.topic ? ' · ' + esc(c.session.topic) : ''}</small></div>
+          <div${langAttr(c.session.lang)}><strong>${esc(r.name)}</strong><small>${esc(KT.roleTitle(r))}${c.session.topic ? ' · ' + esc(c.session.topic) : ''}</small></div>
           <span class="timer serif" id="timer">0:00</span>
         </div>
         <div class="orb-wrap"><div class="orb" id="orb"><span></span></div></div>
-        <p class="status" id="status">Connecting…</p>
-        <p class="assist muted small" id="assist">Stuck? Tap Hint, or just ask in Chinese: ${esc(KT.lang(c.session.lang).stuckPhrase)}</p>
+        <p class="status" id="status">${T('connecting')}</p>
+        <p class="assist muted small" id="assist">${T('stuck')} ${esc(KT.lang(c.session.lang).stuckPhrase)}</p>
         <div class="hints hidden" id="hints"${langAttr(c.session.lang)}></div>
         <div class="transcript" id="transcript"${langAttr(c.session.lang)}></div>
         <div class="controls">
-          <button class="ctl" id="btnCC">${ICON.cc}<span>Subtitles</span></button>
-          <button class="ctl" id="btnHint">${ICON.hint}<span>Hint</span></button>
-          <button class="ctl" id="btnMute">${ICON.mic}<span>Mic on</span></button>
-          <button class="ctl end" id="btnEnd">${ICON.end}<span>End</span></button>
+          <button class="ctl" id="btnCC">${ICON.cc}<span>${T('subtitles')}</span></button>
+          <button class="ctl" id="btnHint">${ICON.hint}<span>${T('hint')}</span></button>
+          <button class="ctl" id="btnMute">${ICON.mic}<span>${T('mic_on')}</span></button>
+          <button class="ctl end" id="btnEnd">${ICON.end}<span>${T('end')}</span></button>
         </div>
       </div>`;
     $('#btnEnd').onclick = () => endCall('user');
     $('#btnMute').onclick = () => {
       c.muted = !c.muted;
       c.audio && c.audio.setMuted(c.muted);
-      $('#btnMute').innerHTML = (c.muted ? ICON.micOff : ICON.mic) + `<span>${c.muted ? 'Muted' : 'Mic on'}</span>`;
+      $('#btnMute').innerHTML = (c.muted ? ICON.micOff : ICON.mic) + `<span>${c.muted ? T('muted') : T('mic_on')}</span>`;
       $('#btnMute').classList.toggle('on', c.muted);
     };
     $('#btnCC').onclick = () => {
@@ -281,30 +292,30 @@ window.KT = window.KT || {};
       <div class="topbar"><button class="icon-btn" data-act="back" aria-label="Back">${ICON.back}</button></div>
       <header class="fade">
         <p class="eyebrow">${esc(fmtDate(s.startedAt))}</p>
-        <h1 class="page-title">${justEnded ? 'Nicely done.' : esc(r.title)}</h1>
-        <p class="lede"${langAttr(s.lang)}>${justEnded ? 'Every conversation counts. Here is what you just did.' : KT.lang(s.lang).label + ' · with ' + esc(r.name) + (s.topic ? ' · ' + esc(s.topic) : '')}</p>
+        <h1 class="page-title">${justEnded ? T('nicely_done') : esc(KT.roleTitle(r))}</h1>
+        <p class="lede"${langAttr(s.lang)}>${justEnded ? T('done_lede') : T('with_name', KT.lang(s.lang).label, esc(r.name)) + (s.topic ? ' · ' + esc(s.topic) : '')}</p>
       </header>
       <section class="card stats fade">
-        <div><p class="label">Conversation</p><p class="value serif">${fmtTime(s.durationSec)}</p></div>
-        <div><p class="label">You spoke</p><p class="value serif">~${fmtTime(st.speakingSec || 0)}</p></div>
+        <div><p class="label">${T('s_conv')}</p><p class="value serif">${fmtTime(s.durationSec)}</p></div>
+        <div><p class="label">${T('s_spoke')}</p><p class="value serif">~${fmtTime(st.speakingSec || 0)}</p></div>
         <div><p class="label">${unitLabel(s.lang)}</p><p class="value serif">${st.words || 0}</p></div>
-        <div><p class="label">${s.lang === 'ja' ? 'Chars' : 'Words'} / min</p><p class="value serif">${st.wpm || '–'}</p></div>
-        <div><p class="label">Your turns</p><p class="value serif">${st.turns || 0}</p></div>
-        <div><p class="label">Help asked</p><p class="value serif">${st.hints || 0}</p></div>
-        <div><p class="label">Avg / turn</p><p class="value serif">${st.turns ? Math.round(st.words / st.turns) : '–'}</p></div>
-        <div><p class="label">Longest</p><p class="value serif">${st.longest || '–'}</p></div>
-        <div><p class="label">Fillers</p><p class="value serif">${st.hesitations != null ? st.hesitations : (st.fillers != null ? st.fillers : '–')}</p></div>
+        <div><p class="label">${T('s_per_min', s.lang)}</p><p class="value serif">${st.wpm || '–'}</p></div>
+        <div><p class="label">${T('s_turns')}</p><p class="value serif">${st.turns || 0}</p></div>
+        <div><p class="label">${T('s_help')}</p><p class="value serif">${st.hints || 0}</p></div>
+        <div><p class="label">${T('s_avg')}</p><p class="value serif">${st.turns ? Math.round(st.words / st.turns) : '–'}</p></div>
+        <div><p class="label">${T('s_longest')}</p><p class="value serif">${st.longest || '–'}</p></div>
+        <div><p class="label">${T('s_fillers')}</p><p class="value serif">${st.hesitations != null ? st.hesitations : (st.fillers != null ? st.fillers : '–')}</p></div>
       </section>
       <div id="report"${langAttr(s.lang)}>${s.report ? reportHTML(s.report, s.lang) : reportPlaceholder(justEnded)}</div>
       <details class="fade transcript-box">
-        <summary><h2>Transcript</h2></summary>
+        <summary><h2>${T('transcript')}</h2></summary>
         <div class="transcript static"${langAttr(s.lang)}>
-          ${(s.transcript || []).map(t => `<div class="line ${t.who}"><span class="who">${t.who === 'ai' ? esc(r.name) : 'You'}</span><p>${esc(t.text)}</p></div>`).join('') || '<p class="muted">No transcript.</p>'}
+          ${(s.transcript || []).map(t => `<div class="line ${t.who}"><span class="who">${t.who === 'ai' ? esc(r.name) : T('you')}</span><p>${esc(t.text)}</p></div>`).join('') || `<p class="muted">${T('no_transcript')}</p>`}
         </div>
       </details>
       <div class="row-actions fade">
-        ${justEnded ? '<button class="btn primary" data-act="again">Talk again</button>' : ''}
-        <button class="btn ghost" data-act="delete">Delete</button>
+        ${justEnded ? `<button class="btn primary" data-act="again">${T('talk_again')}</button>` : ''}
+        <button class="btn ghost" data-act="delete">${T('delete')}</button>
       </div>`;
     view().onclick = (e) => {
       const t = e.target.closest('[data-act]');
@@ -312,22 +323,22 @@ window.KT = window.KT || {};
       if (t.dataset.act === 'back') return go(justEnded ? 'home' : 'journal');
       if (t.dataset.act === 'again') return go('setup');
       if (t.dataset.act === 'report') return generateReport(s, justEnded);
-      if (t.dataset.act === 'delete' && confirm('Delete this conversation?')) { KT.store.deleteSession(s.id); go('journal'); }
+      if (t.dataset.act === 'delete' && confirm(T('confirm_delete'))) { KT.store.deleteSession(s.id); go('journal'); }
     };
     if (justEnded && !s.report && !s.reportTried) generateReport(s, true);
   }
 
   function reportPlaceholder(justEnded) {
-    return `<section class="card soon fade"><strong>Feedback report</strong>
-      <span class="muted small">Get grammar fixes, more natural phrasing${justEnded ? ', pronunciation notes' : ''} and new words from this conversation.</span>
-      <button class="btn ghost" data-act="report">Create report</button></section>`;
+    return `<section class="card soon fade"><strong>${T('r_title')}</strong>
+      <span class="muted small">${T('r_desc', justEnded)}</span>
+      <button class="btn ghost" data-act="report">${T('r_create')}</button></section>`;
   }
 
   async function generateReport(s, justEnded) {
     const box = $('#report');
     s.reportTried = true;
     if (box) box.innerHTML = `<section class="card brewing"><div class="cup"></div>
-      <p class="serif">Brewing your feedback…</p><p class="muted small">This usually takes 10–30 seconds.</p></section>`;
+      <p class="serif">${T('r_brewing')}</p><p class="muted small">${T('r_takes')}</p></section>`;
     const settings = KT.store.getSettings();
     const wav = KT.pendingAudio && KT.pendingAudio.id === s.id ? KT.pendingAudio.wav : null;
     const role = roleById(s.roleId, s.lang);
@@ -347,9 +358,9 @@ window.KT = window.KT || {};
       }
     } catch (err) {
       const b = $('#report');
-      if (b) b.innerHTML = `<section class="card notice"><strong>The report could not be created</strong>
+      if (b) b.innerHTML = `<section class="card notice"><strong>${T('r_fail')}</strong>
         <span class="small">${esc(err.message)}</span>
-        <button class="btn ghost" data-act="report">Try again</button></section>`;
+        <button class="btn ghost" data-act="report">${T('r_retry')}</button></section>`;
     }
   }
 
@@ -363,27 +374,27 @@ window.KT = window.KT || {};
     return `
       <section class="card overview fade">
         <div class="overview-top">
-          <div><p class="label">Feedback</p><p class="summary serif">${esc(rep.summary || '')}</p></div>
-          ${lvl.estimate ? `<div class="level"><p class="label">${ja ? 'Level (est.)' : 'Level (est.)'}</p><p class="value serif">${esc(lvl.estimate)}</p></div>` : ''}
+          <div><p class="label">${T('r_feedback')}</p><p class="summary serif">${esc(rep.summary || '')}</p></div>
+          ${lvl.estimate ? `<div class="level"><p class="label">${T('r_level')}</p><p class="value serif">${esc(lvl.estimate)}</p></div>` : ''}
         </div>
         ${lvl.note ? `<p class="muted small">${esc(lvl.note)}</p>` : ''}
         ${(rep.strengths || []).length ? `<ul class="strengths">${rep.strengths.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       </section>
-      ${rep.focus ? `<section class="card focus fade"><p class="label">Next time, focus on</p><p class="serif">${esc(rep.focus)}</p></section>` : ''}
-      ${sec('Grammar', rep.grammar, g => `<div class="fix">
+      ${rep.focus ? `<section class="card focus fade"><p class="label">${T('r_focus')}</p><p class="serif">${esc(rep.focus)}</p></section>` : ''}
+      ${sec(T('r_grammar'), rep.grammar, g => `<div class="fix">
           <p class="orig">${esc(g.original)}</p><p class="better">${esc(g.corrected)}</p>
-          <p class="why">${esc(g.explanation)}</p>${zhNote(g.zh)}</div>`, ja ? '文法のミスはほとんどありませんでした。' : 'No grammar problems worth mentioning. Nice!')}
-      ${sec('Sound more natural', rep.natural, g => `<div class="fix">
+          <p class="why">${esc(g.explanation)}</p>${zhNote(g.zh)}</div>`, T('r_no_grammar'))}
+      ${sec(T('r_natural'), rep.natural, g => `<div class="fix">
           <p class="orig">${esc(g.original)}</p><p class="better">${esc(g.better)}</p>
-          <p class="why">${esc(g.explanation)}</p>${zhNote(g.zh)}</div>`, ja ? 'とても自然でした。' : 'Your phrasing sounded natural.')}
-      ${sec('Pronunciation', rep.pronunciation, g => `<div class="fix">
+          <p class="why">${esc(g.explanation)}</p>${zhNote(g.zh)}</div>`, T('r_no_natural'))}
+      ${sec(T('r_pron'), rep.pronunciation, g => `<div class="fix">
           <p class="better">${esc(g.word)}</p><p class="why">${esc(g.tip)}</p>${zhNote(g.zh)}</div>`,
-          rep.usedAudio ? (ja ? '発音は聞き取りやすかったです。' : 'Your pronunciation was easy to understand.') : 'Pronunciation feedback needs the recording, which is only available right after a conversation.')}
-      ${sec('New words &amp; phrases' + (rep.wordsAdded ? ` <small class="saved">✓ ${rep.wordsAdded} saved to your word book</small>` : ''), rep.vocabulary, g => `<div class="vocab">
+          rep.usedAudio ? T('r_pron_ok') : T('r_pron_needs'))}
+      ${sec(T('r_words') + (rep.wordsAdded ? ` <small class="saved">${T('r_saved', rep.wordsAdded)}</small>` : ''), rep.vocabulary, g => `<div class="vocab">
           <p class="term">${esc(g.term)}${g.reading ? ` <span class="reading">${esc(g.reading)}</span>` : ''}</p>
           <p class="why">${esc(g.meaning)}</p>${zhNote(g.zh)}
           ${g.example ? `<p class="example">${esc(g.example)}</p>` : ''}</div>`, '—')}
-      <p class="center small muted">Report by ${esc(rep.model || 'Gemini')}${rep.usedAudio ? ' · with your recording' : ''}</p>`;
+      <p class="center small muted">${T('r_by', esc(rep.model || 'Gemini'), rep.usedAudio)}</p>`;
   }
 
   /* --- journal --- */
@@ -391,9 +402,9 @@ window.KT = window.KT || {};
     const sessions = KT.store.getSessions();
     const total = Math.round(sessions.reduce((a, s) => a + (s.durationSec || 0), 0) / 60);
     view().innerHTML = `
-      <h1 class="page-title fade">Journal</h1>
-      <p class="lede fade">${sessions.length} conversations · ${total} minutes in total</p>
-      <section class="fade">${sessions.length ? sessions.map(sessionRow).join('') : '<p class="muted empty">Nothing here yet. Your first conversation is waiting.</p>'}</section>`;
+      <h1 class="page-title fade">${T('journal')}</h1>
+      <p class="lede fade">${T('journal_sub', sessions.length, total)}</p>
+      <section class="fade">${sessions.length ? sessions.map(sessionRow).join('') : `<p class="muted empty">${T('journal_empty')}</p>`}</section>`;
     view().onclick = (e) => {
       const t = e.target.closest('[data-session]');
       if (t) go('session', t.dataset.session);
@@ -404,79 +415,77 @@ window.KT = window.KT || {};
   VIEWS.settings = function () {
     const s = KT.store.getSettings();
     view().innerHTML = `
-      <h1 class="page-title fade">Settings</h1>
+      <h1 class="page-title fade">${T('settings')}</h1>
 
       <section class="card form fade">
-        <h2>Gemini API key</h2>
-        <p class="muted small">Free key from Google AI Studio. It is stored only on this device.</p>
+        <h2>${T('key_h')}</h2>
+        <p class="muted small">${T('key_desc')}</p>
         <div class="key-row">
-          <input class="input" id="apiKey" type="password" autocomplete="off" placeholder="Paste your key (AIza…)" value="${esc(s.apiKey)}">
-          <button class="btn ghost" data-act="toggleKey">Show</button>
+          <input class="input" id="apiKey" type="password" autocomplete="off" placeholder="${T('key_ph')}" value="${esc(s.apiKey)}">
+          <button class="btn ghost" data-act="toggleKey">${T('show')}</button>
         </div>
         <details class="how">
-          <summary>How to get a free key (免費申請步驟)</summary>
+          <summary>${T('how_key')}</summary>
           <ol>
-            <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> and sign in with your Google account.</li>
-            <li>Accept the terms, then click <b>Create API key</b>.</li>
-            <li>Copy the key and paste it above. No credit card is needed for the free tier.</li>
+            ${T('key_steps').map(x => `<li>${x}</li>`).join('')}
           </ol>
           <p class="muted small">注意：免費方案的對話內容可能會被 Google 用來改善產品。</p>
         </details>
-        <button class="btn ghost" data-act="test">Test connection</button>
+        <button class="btn ghost" data-act="test">${T('test')}</button>
         <p class="small" id="testResult"></p>
       </section>
 
       <section class="card form fade">
-        <h2>About you</h2>
-        <label>Your name<input class="input" id="userName" value="${esc(s.userName)}"></label>
-        <label>Background <small class="muted">— used by Coworker, Interviewer and Client</small>
-          <textarea class="input" id="profile" rows="9" placeholder="Paste your background here (copy it from my-profile.txt in the app folder on your PC).">${esc(s.profile)}</textarea></label>
+        <h2>${T('about')}</h2>
+        <label>${T('your_name')}<input class="input" id="userName" value="${esc(s.userName)}"></label>
+        <label>${T('background')} <small class="muted">${T('bg_note')}</small>
+          <textarea class="input" id="profile" rows="9" placeholder="${T('bg_ph')}">${esc(s.profile)}</textarea></label>
       </section>
 
       <section class="card form fade">
-        <h2>Conversation</h2>
+        <h2>${T('conversation')}</h2>
         <label>Partner voice
           <select class="input" id="voiceMode">
-            <option value="daily" ${s.voiceMode === 'daily' ? 'selected' : ''}>A different voice every day</option>
-            ${KT.VOICES.map(v => `<option value="${v}" ${s.voiceMode === v ? 'selected' : ''}>Always ${v}</option>`).join('')}
+            <option value="daily" ${s.voiceMode === 'daily' ? 'selected' : ''}>${T('voice_daily')}</option>
+            ${KT.VOICES.map(v => `<option value="${v}" ${s.voiceMode === v ? 'selected' : ''}>${T('voice_always', v)}</option>`).join('')}
           </select></label>
         <label>Default pace
           <select class="input" id="pace">
-            <option value="auto" ${s.pace === 'auto' ? 'selected' : ''}>Adapt to me</option>
-            <option value="slow" ${s.pace === 'slow' ? 'selected' : ''}>Slow & simple</option>
-            <option value="natural" ${s.pace === 'natural' ? 'selected' : ''}>Natural</option>
+            <option value="auto" ${s.pace === 'auto' ? 'selected' : ''}>${T('pace_auto')}</option>
+            <option value="slow" ${s.pace === 'slow' ? 'selected' : ''}>${T('pace_slow')}</option>
+            <option value="natural" ${s.pace === 'natural' ? 'selected' : ''}>${T('pace_natural')}</option>
           </select></label>
         <label>Default length
           <select class="input" id="duration">
-            ${[[0, 'Open'], [5, '5 minutes'], [10, '10 minutes'], [15, '15 minutes']].map(([v, l]) => `<option value="${v}" ${s.duration === v ? 'selected' : ''}>${l}</option>`).join('')}
+            ${[[0, T('open')], [5, T('minutes_n', 5)], [10, T('minutes_n', 10)], [15, T('minutes_n', 15)]].map(([v, l]) => `<option value="${v}" ${s.duration === v ? 'selected' : ''}>${l}</option>`).join('')}
           </select></label>
       </section>
 
       <details class="card form fade">
-        <summary><h2 style="display:inline">Advanced · AI models</h2></summary>
-        <p class="muted small">Google renames models often. If a model stops working, change the name here.</p>
-        <label>Live (voice) model<input class="input" id="liveModel" list="liveModels" value="${esc(s.liveModel)}"></label>
+        <summary><h2 style="display:inline">${T('advanced')}</h2></summary>
+        <p class="muted small">${T('models_note')}</p>
+        <label>${T('live_model')}<input class="input" id="liveModel" list="liveModels" value="${esc(s.liveModel)}"></label>
         <datalist id="liveModels"><option value="gemini-3.8-live"><option value="gemini-3.1-flash-live-preview"></datalist>
-        <label>Hint model<input class="input" id="hintModel" list="textModels" value="${esc(s.hintModel)}"></label>
-        <label>Report model<input class="input" id="reportModel" list="textModels" value="${esc(s.reportModel)}"></label>
+        <label>${T('hint_model')}<input class="input" id="hintModel" list="textModels" value="${esc(s.hintModel)}"></label>
+        <label>${T('report_model')}<input class="input" id="reportModel" list="textModels" value="${esc(s.reportModel)}"></label>
         <datalist id="textModels"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"><option value="gemini-3.8-flash"><option value="gemini-3.6-flash"></datalist>
       </details>
 
       <section class="card form fade">
-        <h2>What partners remember</h2>
-        <p class="muted small">After each report, small things you shared (plans, trips…) are noted so partners can bring them up next time. Delete anything you like.</p>
-        <label class="check"><input type="checkbox" id="useMemory" ${s.useMemory === false ? '' : 'checked'}> Let partners remember past conversations</label>
+        <h2>${T('mem_h')}</h2>
+        <p class="muted small">${T('mem_desc')}</p>
+        <label class="check"><input type="checkbox" id="useMemory" ${s.useMemory === false ? '' : 'checked'}> ${T('mem_check')}</label>
         <div class="memories">${KT.store.getMemories().map(m => `<div class="mem"><span>${esc(m.text)}</span>
-          <button class="icon-btn sm" data-del-mem="${esc(m.id)}" aria-label="Delete">${ICON.close}</button></div>`).join('') || '<p class="muted small">Nothing yet.</p>'}</div>
+          <button class="icon-btn sm" data-del-mem="${esc(m.id)}" aria-label="Delete">${ICON.close}</button></div>`).join('') || `<p class="muted small">${T('nothing_yet')}</p>`}</div>
       </section>
 
       <section class="card form fade">
-        <h2>Your data</h2>
-        <p class="muted small">Saved on this device for now. Cloud sync arrives in Phase 4.</p>
-        <button class="btn ghost" data-act="export">Export as JSON</button>
+        <h2>${T('data_h')}</h2>
+        <p class="muted small">${T('data_desc')}</p>
+        <button class="btn ghost" data-act="export">${T('export')}</button>
       </section>
 
-      <button class="btn primary wide fade" data-act="save">Save</button>
+      <button class="btn primary wide fade" data-act="save">${T('save')}</button>
       <p class="center small muted" id="saved"></p>
       <p class="center small muted">Kissa Talk · Phase 3</p>`;
 
@@ -502,17 +511,17 @@ window.KT = window.KT || {};
       if (!t) return;
       const act = t.dataset.act;
       if (act === 'toggleKey') {
-        const i = $('#apiKey'); i.type = i.type === 'password' ? 'text' : 'password'; t.textContent = i.type === 'password' ? 'Show' : 'Hide';
+        const i = $('#apiKey'); i.type = i.type === 'password' ? 'text' : 'password'; t.textContent = i.type === 'password' ? T('show') : T('hide');
       } else if (act === 'save') {
         KT.store.saveSettings(collect());
-        $('#saved').textContent = 'Saved.';
+        $('#saved').textContent = T('saved');
         setTimeout(() => { const n = $('#saved'); if (n) n.textContent = ''; }, 2000);
       } else if (act === 'test') {
         const st = collect();
         KT.store.saveSettings(st);
         const out = $('#testResult');
-        if (!st.apiKey) { out.textContent = 'Please paste your key first.'; return; }
-        out.textContent = 'Testing…';
+        if (!st.apiKey) { out.textContent = T('paste_first'); return; }
+        out.textContent = T('testing');
         const client = new KT.LiveClient({ apiKey: st.apiKey, model: st.liveModel, voice: KT.voiceOfToday(), systemPrompt: 'Say hello.' });
         try {
           await client.connect();
@@ -534,9 +543,9 @@ window.KT = window.KT || {};
   /* ---------------- the live call ---------------- */
   async function startCall(p) {
     const s = KT.store.getSettings();
-    if (!s.apiKey) { alert('Please add your Gemini API key in Settings first.'); return go('settings'); }
+    if (!s.apiKey) { alert(T('need_key_alert')); return go('settings'); }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      alert('This browser cannot use the microphone here. Please use Chrome, and open the app from https:// or by double-clicking index.html.');
+      alert(T('no_mic'));
       return;
     }
     const voice = KT.voiceFor(roleById(p.roleId, p.lang), s.voiceMode);
@@ -554,14 +563,14 @@ window.KT = window.KT || {};
       startedMs: 0, hints: 0, wrapSent: false, opened: false, endTimer: null, ending: false
     };
     go('call');
-    setStatus('Opening the microphone…');
+    setStatus(T('st_mic'));
 
     try {
       c.audio = new KT.AudioEngine();
       await c.audio.start();
     } catch (err) {
       KT.call.active = false;
-      alert('Microphone could not start: ' + err.message);
+      alert(T('mic_fail') + err.message);
       return go('setup');
     }
 
@@ -583,7 +592,7 @@ window.KT = window.KT || {};
     c.live.onClose = (info) => { if (c.active) { alert(info.reason); endCall('dropped'); } };
     c.audio.onChunk = (b64) => c.live.sendAudio(b64);
 
-    setStatus('Connecting to ' + roleById(p.roleId, p.lang).name + '…');
+    setStatus(T('st_connecting', roleById(p.roleId, p.lang).name));
     try {
       await c.live.connectSafe();
     } catch (err) {
@@ -647,7 +656,8 @@ window.KT = window.KT || {};
       const t = lines[i];
       const div = document.createElement('div');
       div.className = 'line ' + t.who + (t.who === 'ai' && !c.showSubs && !t.revealed ? ' veiled' : '');
-      div.innerHTML = `<span class="who">${t.who === 'ai' ? esc(r.name) : 'You'}</span><p>${esc(t.text.trim())}</p>`;
+      div.innerHTML = `<span class="who">${t.who === 'ai' ? esc(r.name) : T('you')}</span><p>${esc(t.text.trim())}</p>`;
+      div.dataset.reveal = T('tap_reveal');
       if (t.who === 'ai') div.addEventListener('click', () => { t.revealed = true; });
       box.appendChild(div);
     }
@@ -666,7 +676,7 @@ window.KT = window.KT || {};
 
     const speaking = c.audio && c.audio.isPlaying();
     const name = roleById(c.session.roleId, c.session.lang).name;
-    if (!c.ending) setStatus(c.muted ? 'Mic is muted' : speaking ? name + ' is speaking…' : 'Your turn — just speak');
+    if (!c.ending) setStatus(c.muted ? T('st_muted') : speaking ? T('st_speaking', name) : T('st_your_turn'));
 
     if (planned && !c.wrapSent && elapsed >= planned - 45) {
       c.wrapSent = true;
@@ -674,7 +684,7 @@ window.KT = window.KT || {};
     }
     if (planned && elapsed >= planned && !c.ending) {
       c.ending = true;
-      setStatus('Time is up — finishing gently…');
+      setStatus(T('st_time_up'));
       const started = Date.now();
       c.endTimer = setInterval(() => {
         if (!c.audio.isPlaying() || Date.now() - started > 25000) { clearInterval(c.endTimer); endCall('time'); }
@@ -708,7 +718,7 @@ window.KT = window.KT || {};
     if (!c || !c.active) return;
     const box = $('#hints');
     box.classList.remove('hidden');
-    box.innerHTML = '<p class="muted small">Thinking of something you could say…</p>';
+    box.innerHTML = `<p class="muted small">${T('hint_thinking')}</p>`;
     c.hints++;
     try {
       const hints = await KT.getHints(c.settings, c.session.transcript, roleById(c.session.roleId, c.session.lang).title, c.session.lang);
@@ -772,7 +782,6 @@ window.KT = window.KT || {};
   /* ---------------- boot ---------------- */
   function boot() {
     document.querySelectorAll('.tabbar button').forEach(b => {
-      b.innerHTML = ICON[b.dataset.icon] + '<span>' + b.dataset.label + '</span>';
       b.onclick = () => go(b.dataset.go);
     });
     go('home');
@@ -784,5 +793,5 @@ window.KT = window.KT || {};
   document.addEventListener('DOMContentLoaded', boot);
   KT.go = go;
   KT.VIEWS = VIEWS;
-  KT.ui = { $, view, esc, fmtTime, fmtDate, ICON, langAttr, roleById, zhNote: (z) => zhNote(z), setLang: (id) => setLang(id), current: () => current };
+  KT.ui = { $, view, esc, fmtTime, fmtDate, ICON, langAttr, roleById, zhNote: (z) => zhNote(z), setLang: (id) => { setLang(id); applyUiLang(); }, current: () => current };
 })();
