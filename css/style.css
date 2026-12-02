@@ -374,3 +374,12 @@ body[data-view="call"] .view { padding-bottom: 24px; }
 .grades .btn { flex-direction: column; gap: 0; padding: 10px 8px; }
 .grades small { font-size: .7rem; opacity: .75; font-weight: 400; }
 .done-card { text-align: center; padding: 34px 22px; }
+
+/* ---------------- Phase 4: sync ---------------- */
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn-row .btn { margin-top: 10px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: middle; background: var(--moss); }
+.dot.busy { background: var(--honey); animation: pulse 1s ease-in-out infinite; }
+.dot.err { background: var(--clay); }
+@keyframes pulse { 50% { opacity: .3; } }
+.err-text { color: var(--clay); }

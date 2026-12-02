@@ -94,6 +94,14 @@ window.KT = window.KT || {};
       say_meaning: 'Say what it means, then tap to check', show_answer: 'Show answer',
       again: 'Again', soon: 'soon', good: 'Good', easy: 'Easy', in_days: d => (d === 1 ? '1 day' : d + ' days'),
       all_done: 'All done.', reviewed: n => `You reviewed ${plural(n, 'card', 'cards')}. They will come back right before you forget them.`,
+      sync_h: 'Cloud sync', sync_desc: 'Sign in with Google to keep conversations, word book, memories and settings (including your API key) in sync between your phone and computer.',
+      sync_signin: 'Sign in with Google', sync_signout: 'Sign out', sync_now: 'Sync now',
+      sync_as: e => 'Signed in as ' + e, sync_last: t => 'Last synced ' + t, sync_syncing: 'Syncing…', sync_never: 'Not synced yet',
+      sync_unconfigured: 'Cloud sync is not set up yet (Firebase settings missing).',
+      sync_local: 'Cloud sync works on the web version. Open https://leo88359.github.io/kissa-talk/ to sign in.',
+      sync_signed_out: 'Not signed in. Data is saved on this device only.',
+      import_btn: 'Import backup (JSON)', import_ok: (a, b) => `Imported: ${a} conversations, ${b} words.`, import_fail: 'Could not import: ',
+      data_desc2: 'Export a backup, or import one (for example from the PC file version) to merge it into this device.',
       none_due: 'No cards are due right now.', back_review: 'Back to Review'
     },
 
@@ -186,6 +194,14 @@ window.KT = window.KT || {};
       say_meaning: '意味を言ってから、タップして確認', show_answer: '答えを見る',
       again: 'もう一回', soon: 'すぐ', good: 'できた', easy: '簡単', in_days: d => d + '日後',
       all_done: 'おわり！', reviewed: n => `${n}枚復習しました。忘れかけたころに、また出てきます。`,
+      sync_h: 'クラウド同期', sync_desc: 'Google でログインすると、会話・単語帳・記憶・設定（API キーを含む）がスマホと PC で同期されます。',
+      sync_signin: 'Google でログイン', sync_signout: 'ログアウト', sync_now: '今すぐ同期',
+      sync_as: e => e + ' でログイン中', sync_last: t => '最終同期：' + t, sync_syncing: '同期しています…', sync_never: 'まだ同期していません',
+      sync_unconfigured: 'クラウド同期はまだ設定されていません（Firebase の設定がありません）。',
+      sync_local: 'クラウド同期は Web 版で使えます。https://leo88359.github.io/kissa-talk/ を開いてログインしてください。',
+      sync_signed_out: 'ログインしていません。データはこの端末だけに保存されています。',
+      import_btn: 'バックアップを読み込む（JSON）', import_ok: (a, b) => `読み込みました：会話 ${a}件・単語 ${b}語`, import_fail: '読み込めませんでした：',
+      data_desc2: 'バックアップの書き出しと読み込みができます（PC のファイル版のデータを、この端末にまとめるときなど）。',
       none_due: 'いま復習するカードはありません。', back_review: '復習にもどる'
     }
   };

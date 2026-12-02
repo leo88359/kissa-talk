@@ -25,7 +25,7 @@ Last confirmed: 2026-12-01
 
 ## 2b. Languages (added 2026-12-02)
 - Practice language chosen on the home page / setup page: **English** or **日本語** (remembered).
-- Japanese mode: 6 Japan-context partners (ひなた 友達 / 佐藤さん 同僚 / 田中さん 面接官 / みなみ カフェ店員 / 中村さん 旅先の人 / 山本先生 病院の先生), Japanese topics,
+- Japanese mode: 6 Japan-context partners (ひなた 友達 / 佐藤さん 同僚 / 田中さん 面接官 / まみさん カフェ店員 / 中村さん 旅先の人 / 山本先生 病院の先生), Japanese topics,
   level assumed JLPT N2, natural simple spoken Japanese, politeness level fitted to each partner.
 - Hints in Japanese include hiragana reading + Chinese meaning. Chinese help: 「…日文怎麼說？」.
 - Stats count characters (not words) for Japanese. UI stays in English.

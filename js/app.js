@@ -479,10 +479,17 @@ window.KT = window.KT || {};
           <button class="icon-btn sm" data-del-mem="${esc(m.id)}" aria-label="Delete">${ICON.close}</button></div>`).join('') || `<p class="muted small">${T('nothing_yet')}</p>`}</div>
       </section>
 
+      <section class="card form fade" id="syncCard">${syncCardHTML()}</section>
+
       <section class="card form fade">
         <h2>${T('data_h')}</h2>
-        <p class="muted small">${T('data_desc')}</p>
-        <button class="btn ghost" data-act="export">${T('export')}</button>
+        <p class="muted small">${T('data_desc2')}</p>
+        <div class="btn-row">
+          <button class="btn ghost" data-act="export">${T('export')}</button>
+          <button class="btn ghost" data-act="import">${T('import_btn')}</button>
+        </div>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+        <p class="small" id="importResult"></p>
       </section>
 
       <button class="btn primary wide fade" data-act="save">${T('save')}</button>
@@ -530,6 +537,24 @@ window.KT = window.KT || {};
         } catch (err) {
           out.textContent = '✗ ' + err.message;
         }
+      } else if (act === 'signin') {
+        try { await KT.sync.signIn(); } catch (err) { alert(err.message); }
+      } else if (act === 'signout') {
+        await KT.sync.signOut();
+      } else if (act === 'syncnow') {
+        KT.sync.syncNow();
+      } else if (act === 'import') {
+        const input = $('#importFile');
+        input.onchange = async () => {
+          const f = input.files && input.files[0];
+          if (!f) return;
+          try {
+            const r = KT.store.importAll(await f.text());
+            $('#importResult').textContent = T('import_ok', r.sessions, r.words);
+          } catch (err) { $('#importResult').textContent = T('import_fail') + err.message; }
+          input.value = '';
+        };
+        input.click();
       } else if (act === 'export') {
         const blob = new Blob([KT.store.exportAll()], { type: 'application/json' });
         const a = document.createElement('a');
@@ -539,6 +564,24 @@ window.KT = window.KT || {};
       }
     };
   };
+
+  function syncCardHTML() {
+    const st = KT.sync ? KT.sync.state() : { status: 'unconfigured' };
+    let body = '';
+    if (st.status === 'unconfigured') body = `<p class="muted small">${T('sync_unconfigured')}</p>`;
+    else if (st.status === 'local-file') body = `<p class="muted small">${T('sync_local')}</p>`;
+    else if (st.status === 'signed-out' || st.status === 'off') body = `<p class="muted small">${T('sync_signed_out')}</p>
+        <button class="btn primary" data-act="signin">${T('sync_signin')}</button>`;
+    else {
+      const when = st.lastSync ? new Date(st.lastSync).toLocaleTimeString(KT.locale(), { hour: '2-digit', minute: '2-digit' }) : null;
+      body = `<p class="small"><span class="dot ${st.status === 'error' ? 'err' : st.status === 'syncing' ? 'busy' : 'ok'}"></span>${esc(T('sync_as', st.email || ''))}</p>
+        <p class="muted small">${st.status === 'syncing' ? T('sync_syncing') : when ? T('sync_last', when) : T('sync_never')}</p>
+        ${st.error ? `<p class="small err-text">${esc(st.error)}</p>` : ''}
+        <div class="btn-row"><button class="btn ghost" data-act="syncnow">${T('sync_now')}</button>
+        <button class="btn ghost" data-act="signout">${T('sync_signout')}</button></div>`;
+    }
+    return `<h2>${T('sync_h')}</h2><p class="muted small">${T('sync_desc')}</p>${body}`;
+  }
 
   /* ---------------- the live call ---------------- */
   async function startCall(p) {
@@ -785,6 +828,19 @@ window.KT = window.KT || {};
       b.onclick = () => go(b.dataset.go);
     });
     go('home');
+    if (KT.sync) {
+      KT.sync.onChange(() => {
+        const card = $('#syncCard');
+        if (card) card.innerHTML = syncCardHTML();
+      });
+      // After a sync brings in new data, refresh screens that only display data
+      KT.onSynced = () => {
+        if (['home', 'journal', 'review'].includes(current) && !(KT.call && KT.call.active)) {
+          const y = window.scrollY; VIEWS[current](); window.scrollTo(0, y);
+        }
+      };
+      KT.sync.init();
+    }
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }

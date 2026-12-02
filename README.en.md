@@ -109,7 +109,7 @@ Let's start: please ask me those 3 questions first.
 ### 🎨 Design
 - A cozy café look: paper-white background, moss and terracotta accents, serif headings, slow, gentle motion.
 - During a call, a breathing orb reacts to sound: green when you speak, terracotta when the partner speaks.
-- The partner's voice rotates daily among 8 voices. Some partners have a fixed gender (e.g. まみ always uses a female voice).
+- The partner's voice rotates daily among 8 voices. Some partners have a fixed gender (e.g. まみさん always uses a female voice).
 
 ---
 
@@ -120,7 +120,7 @@ Let's start: please ask me those 3 questions first.
 | Friend | **Sam**: relaxed chat about life and plans | **ひなた**: casual タメ口 chat |
 | Coworker / Manager | **Jordan**: international health-tech company | **佐藤さん**: Japanese IT / health-tech company |
 | Interviewer | **Alex Morgan**: PM / product role interview | **田中さん**: PM interview at a Japanese company (interview keigo) |
-| Café staff | **Riley**: ordering and small talk | **まみ**: café staff in Osaka (female voice) |
+| Café staff | **Riley**: ordering and small talk | **まみさん**: café staff in Osaka (female voice) |
 | Traveler / Local | **Casey**: a traveler visiting Japan | **中村さん**: a local in an onsen town or at a shrine |
 | Client | **Dr. Taylor**: physician adopting medical AI | **山本先生**: hospital physician (business keigo) |
 

@@ -1,4 +1,4 @@
-/* Kissa Talk — local storage (Phase 4 will add Firebase sync behind the same functions) */
+/* Kissa Talk — local storage. Every write notifies KT.sync (Phase 4: Firebase cloud sync). */
 window.KT = window.KT || {};
 
 (function () {
@@ -7,6 +7,7 @@ window.KT = window.KT || {};
   const WORDS_KEY = 'kt.words.v1';
   const MEMORY_KEY = 'kt.memory.v1';
   const WEEKLY_KEY = 'kt.weekly.v1';
+  const DELETED_KEY = 'kt.deleted.v1'; // tombstones so deletions sync: { sessions: {id: iso}, words: {...}, memories: {...} }
 
   const DEFAULT_SETTINGS = {
     apiKey: '',
@@ -25,8 +26,17 @@ window.KT = window.KT || {};
   function read(key, fallback) {
     try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
   }
-  function write(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+  function write(key, value, silent) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { return false; }
+    if (!silent && KT.sync && KT.sync.notify) KT.sync.notify(key);
+    return true;
+  }
+  const now = () => new Date().toISOString();
+  function tombstone(kind, id) {
+    const d = read(DELETED_KEY, {});
+    d[kind] = d[kind] || {};
+    d[kind][id] = now();
+    write(DELETED_KEY, d);
   }
 
   KT.store = {
@@ -36,16 +46,17 @@ window.KT = window.KT || {};
       if (!s.userName && KT.DEFAULT_USER_NAME) s.userName = KT.DEFAULT_USER_NAME;
       return s;
     },
-    saveSettings(s) { return write(SETTINGS_KEY, s); },
+    saveSettings(s) { s.updatedAt = now(); return write(SETTINGS_KEY, s); },
 
     getSessions() { return read(SESSIONS_KEY, []); },
     getSession(id) { return this.getSessions().find(s => s.id === id); },
     saveSession(session) {
+      session.updatedAt = now();
       const all = this.getSessions().filter(s => s.id !== session.id);
       all.unshift(session);
       return write(SESSIONS_KEY, all);
     },
-    deleteSession(id) { write(SESSIONS_KEY, this.getSessions().filter(s => s.id !== id)); },
+    deleteSession(id) { tombstone('sessions', id); write(SESSIONS_KEY, this.getSessions().filter(s => s.id !== id)); },
 
     // Word & phrase book (filled by reports; flashcards come in Phase 3)
     getWords() { return read(WORDS_KEY, []); },
@@ -61,7 +72,7 @@ window.KT = window.KT || {};
         all.unshift({
           id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), lang, term: it.term, reading: it.reading || '',
           meaning: it.meaning || '', zh: it.zh || '', example: it.example || '',
-          sessionId, addedAt: new Date().toISOString(),
+          sessionId, addedAt: now(), updatedAt: now(),
           srs: { box: 0, due: new Date().toISOString() }
         });
       });
@@ -69,7 +80,7 @@ window.KT = window.KT || {};
       return added;
     },
 
-    deleteWord(id) { write(WORDS_KEY, this.getWords().filter(w => w.id !== id)); },
+    deleteWord(id) { tombstone('words', id); write(WORDS_KEY, this.getWords().filter(w => w.id !== id)); },
     dueWords(lang, now) {
       const t = (now || new Date()).getTime();
       return this.getWords().filter(w => w.lang === lang && new Date((w.srs || {}).due || 0).getTime() <= t);
@@ -90,6 +101,7 @@ window.KT = window.KT || {};
       srs.reviews = (srs.reviews || 0) + 1;
       srs.last = new Date(now).toISOString();
       w.srs = srs;
+      w.updatedAt = srs.last;
       write(WORDS_KEY, all);
     },
 
@@ -101,11 +113,11 @@ window.KT = window.KT || {};
       const seen = new Set(all.map(m => m.text.toLowerCase()));
       items.forEach((text, i) => {
         if (!text || seen.has(String(text).toLowerCase())) return;
-        all.unshift({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text: String(text), lang, sessionId, date: new Date().toISOString() });
+        all.unshift({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text: String(text), lang, sessionId, date: now(), updatedAt: now() });
       });
       write(MEMORY_KEY, all.slice(0, 60));
     },
-    deleteMemory(id) { write(MEMORY_KEY, this.getMemories().filter(m => m.id !== id)); },
+    deleteMemory(id) { tombstone('memories', id); write(MEMORY_KEY, this.getMemories().filter(m => m.id !== id)); },
     memoryPrompt(limit) {
       return this.getMemories().slice(0, limit || 12).map(m =>
         '- (' + new Date(m.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ') ' + m.text).join('\n');
@@ -128,7 +140,29 @@ window.KT = window.KT || {};
     },
 
     exportAll() {
-      return JSON.stringify({ exportedAt: new Date().toISOString(), sessions: this.getSessions(), words: this.getWords(), memories: this.getMemories() }, null, 2);
+      return JSON.stringify({ exportedAt: now(), sessions: this.getSessions(), words: this.getWords(),
+        memories: this.getMemories(), weekly: read(WEEKLY_KEY, {}) }, null, 2);
+    },
+
+    // Merge a backup file (e.g. from the file:// version on the PC) into this device's data
+    importAll(json) {
+      const data = typeof json === 'string' ? JSON.parse(json) : json;
+      if (!data || !Array.isArray(data.sessions)) throw new Error('Not a Kissa Talk backup file.');
+      const M = KT.syncMerge;
+      const del = read(DELETED_KEY, {});
+      const sessions = M.byId(this.getSessions(), data.sessions || [], del.sessions, M.tsSession);
+      const words = M.byId(this.getWords(), data.words || [], del.words, M.tsWord);
+      const memories = M.byId(this.getMemories(), data.memories || [], del.memories, M.tsMemory).slice(0, 60);
+      const weekly = M.weekly(read(WEEKLY_KEY, {}), data.weekly || {});
+      write(SESSIONS_KEY, sessions, true); write(WORDS_KEY, words, true);
+      write(MEMORY_KEY, memories, true); write(WEEKLY_KEY, weekly);
+      return { sessions: sessions.length, words: words.length, memories: memories.length };
+    },
+
+    // Raw access for the sync engine (silent writes do not trigger another sync)
+    _raw: {
+      KEYS: { SETTINGS_KEY, SESSIONS_KEY, WORDS_KEY, MEMORY_KEY, WEEKLY_KEY, DELETED_KEY },
+      read, write
     },
 
     // Consecutive days (ending today or yesterday) with at least one session
