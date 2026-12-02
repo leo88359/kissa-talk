@@ -13,6 +13,8 @@ BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 echo "== sign with $BT"
 mkdir -p out
 "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk out/aligned.apk
-"$BT/apksigner" sign --ks signing/kissa-release.keystore --ks-pass pass:kissatalk --ks-key-alias kissa --key-pass pass:kissatalk --out out/KissaTalk.apk out/aligned.apk
+: "${KISSA_KEYSTORE_B64:?Missing GitHub secret KISSA_KEYSTORE_B64}"; : "${KISSA_KEYSTORE_PASSWORD:?Missing GitHub secret KISSA_KEYSTORE_PASSWORD}"
+KS="$(mktemp -d)/release.keystore"; printf %s "$KISSA_KEYSTORE_B64" | base64 -d > "$KS"
+"$BT/apksigner" sign --ks "$KS" --ks-pass env:KISSA_KEYSTORE_PASSWORD --ks-key-alias kissa --key-pass env:KISSA_KEYSTORE_PASSWORD --out out/KissaTalk.apk out/aligned.apk; rm -f "$KS"
 "$BT/apksigner" verify --print-certs out/KissaTalk.apk
 ls -la out
