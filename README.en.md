@@ -149,6 +149,16 @@ The Coworker, Interviewer and Client partners use the **background** you enter i
 
 > On a phone, the microphone only works from the https address. Opening `index.html` directly on the phone cannot record.
 
+### 2-C. Android app (APK, recommended)
+In the web version, **the mic stops when the screen turns off or you switch apps** (a Chrome limitation). The app shows a "conversation in progress" notification during calls so the mic keeps working in the background.
+
+1. On your phone, download [KissaTalk.apk](https://github.com/leo88359/kissa-talk/releases/latest/download/KissaTalk.apk) (about 4 MB, free).
+2. Open the downloaded file. The first time, Android asks you to allow installing unknown apps — allow it for Chrome (or your file manager).
+3. Open the app → allow microphone and notifications → in Settings, **sign in with Google** to sync with your computer.
+4. To update, download the same link again and install over the old one (your data stays).
+
+> The APK is built automatically by GitHub Actions. The app is a thin shell that loads the web version, so web updates reach the app too.
+
 ### 3. Tips
 - Use headphones, so the AI doesn't hear itself and think it was interrupted.
 - Keep the screen on while practising. The app keeps it awake during a call.
@@ -252,7 +262,7 @@ kissa-talk/
 - [x] Japanese practice mode with a Japanese interface
 - [x] Phase 4: Firebase cloud sync (Google sign-in; shared history, word book and settings across phone and PC; sync status pill)
 - [x] Phase 5: live on GitHub Pages, installable on Android
-- [ ] Phase 6: Android APK (keep practising with the screen off)
+- [x] Phase 6: Android APK (mic keeps working with the screen off or in other apps; native Google sign-in)
 
 ---
 

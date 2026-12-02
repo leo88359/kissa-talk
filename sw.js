@@ -1,8 +1,8 @@
 /* Kissa Talk service worker — network first, cache fallback (so updates show up right away) */
-const CACHE = 'kissa-talk-v7';
+const CACHE = 'kissa-talk-v8';
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
-  './js/roles.js', './js/i18n.js', './js/store.js', './js/firebase-config.js', './js/sync.js', './js/audio.js', './js/live.js', './js/gemini.js', './js/app.js', './js/review.js',
+  './js/roles.js', './js/i18n.js', './js/store.js', './js/firebase-config.js', './js/native.js', './js/sync.js', './js/audio.js', './js/live.js', './js/gemini.js', './js/app.js', './js/review.js',
   './icons/icon-192.png', './icons/icon-512.png'
 ];
 

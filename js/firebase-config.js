@@ -10,3 +10,6 @@ KT.FIREBASE_CONFIG = {
   messagingSenderId: '50285783911',
   appId: '1:50285783911:web:a08b4b33d2874e86281dc2'
 };
+
+// OAuth "Web client" ID — used by the Android app for native Google sign-in (not a secret).
+KT.GOOGLE_WEB_CLIENT_ID = '50285783911-qnosdcks97vkenftfhjspe35nohgsg07.apps.googleusercontent.com';

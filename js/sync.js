@@ -111,6 +111,12 @@ KT.syncMerge = (function () {
 
   async function signIn() {
     await load();
+    if (KT.native && KT.native.is()) {
+      // Inside the Android app Google blocks OAuth pop-ups in WebViews -> native account picker.
+      const idToken = await KT.native.googleIdToken();
+      await fb.authM.signInWithCredential(fb.auth, fb.authM.GoogleAuthProvider.credential(idToken));
+      return;
+    }
     const provider = new fb.authM.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     await fb.authM.signInWithPopup(fb.auth, provider); // popup works on GitHub Pages (no third-party storage needed)

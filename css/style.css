@@ -404,3 +404,4 @@ body[data-view="call"] .view { padding-bottom: 24px; }
 .dot.off { background: var(--line); }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (min-width: 720px) { .sync-chip { top: 16px; right: 20px; } }
+.apk-tip{margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(78,102,80,.08)} .apk-tip a{color:var(--moss);font-weight:600}

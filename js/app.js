@@ -581,7 +581,9 @@ window.KT = window.KT || {};
         <div class="btn-row"><button class="btn ghost" data-act="syncnow">${T('sync_now')}</button>
         <button class="btn ghost" data-act="signout">${T('sync_signout')}</button></div>`;
     }
-    return `<h2>${T('sync_h')}</h2><p class="muted small">${T('sync_desc')}</p>${body}`;
+    const apk = KT.native && KT.native.isAndroidBrowser()
+      ? `<p class="small apk-tip">📱 ${T('apk_tip')} <a href="${KT.native.APK_URL}">${T('apk_dl')}</a></p>` : '';
+    return `<h2>${T('sync_h')}</h2><p class="muted small">${T('sync_desc')}</p>${body}${apk}`;
   }
 
   function agoSec(iso) { return Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000)); }
@@ -695,6 +697,7 @@ window.KT = window.KT || {};
       c.live.sendNote('(App note, not spoken by the learner: the session has started. Please greet the learner and begin.)');
     }
     requestWakeLock();
+    if (KT.native) KT.native.startBackground({ title: 'Kissa Talk', text: T('native_bg_text') });
     c.tick = setInterval(tick, 500);
     animateOrb();
   }
@@ -842,6 +845,7 @@ window.KT = window.KT || {};
     try { c.audio && await c.audio.stop(); } catch (e) {}
     try { wakeLock && wakeLock.release(); } catch (e) {}
     wakeLock = null;
+    if (KT.native) KT.native.stopBackground();
 
     const s = c.session;
     s.transcript = s.transcript.filter(t => t.text.trim()).map(t => ({ who: t.who, text: t.text.trim(), at: t.at }));
