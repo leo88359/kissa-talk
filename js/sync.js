@@ -71,7 +71,9 @@ KT.syncMerge = (function () {
   let running = null;
   let suppress = false;     // true while we write merged data locally
   const listeners = new Set();
-  const state = { status: 'off', lastSync: null, error: null, email: null };
+  let savedLast = null;
+  try { savedLast = localStorage.getItem('kt.lastSync'); } catch (e) {}
+  const state = { status: 'off', lastSync: savedLast, error: null, email: null };
 
   const configured = () => !!(KT.FIREBASE_CONFIG && KT.FIREBASE_CONFIG.apiKey);
   const onHttps = () => /^https?:$/.test(location.protocol);
@@ -191,7 +193,9 @@ KT.syncMerge = (function () {
           await batch.commit();
         }
 
-        set({ status: 'idle', lastSync: new Date().toISOString() });
+        const at = new Date().toISOString();
+        try { localStorage.setItem('kt.lastSync', at); } catch (e) {}
+        set({ status: 'idle', lastSync: at });
         if (KT.onSynced) KT.onSynced();
       } catch (e) {
         suppress = false;

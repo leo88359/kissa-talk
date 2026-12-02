@@ -176,7 +176,7 @@ The Coworker, Interviewer and Client partners use the **background** you enter i
 | Personal background | Entered in Settings on each device. The PC pre-fill file `js/profile.local.js` is excluded from Git. |
 | Conversation content (while processing) | Sent to the Google Gemini API (free-tier content may be used by Google to improve its products). |
 
-> Phone and computer don't share data yet. Phase 4 will add Firebase sync.
+> After signing in with Google, data syncs to a Firebase database (Tokyo) that only you can read and write. It syncs automatically when the app opens, when you return to it, and after each change. A pill in the top-right shows when it last synced; tap it to sync now.
 
 ---
 
@@ -250,7 +250,7 @@ kissa-talk/
 - [x] Phase 2: feedback report (feedback in the practice language, pronunciation analysis)
 - [x] Phase 3: Review tab (flashcards, mistake patterns, weekly summary, level trend, word book) and conversation memory
 - [x] Japanese practice mode with a Japanese interface
-- [ ] Phase 4: Firebase cloud sync (shared history, word book and settings across phone and PC)
+- [x] Phase 4: Firebase cloud sync (Google sign-in; shared history, word book and settings across phone and PC; sync status pill)
 - [x] Phase 5: live on GitHub Pages, installable on Android
 - [ ] Phase 6: Android APK (keep practising with the screen off)
 

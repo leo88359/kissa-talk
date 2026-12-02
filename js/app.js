@@ -62,6 +62,7 @@ window.KT = window.KT || {};
     current = name;
     document.body.dataset.view = name;
     applyUiLang();
+    if (KT.sync) renderSyncChip();
     document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.go === name ||
       (name === 'setup' && b.dataset.go === 'home') || (name === 'session' && b.dataset.go === 'journal') || (name === 'cards' && b.dataset.go === 'review')));
     const fn = VIEWS[name];
@@ -573,7 +574,7 @@ window.KT = window.KT || {};
     else if (st.status === 'signed-out' || st.status === 'off') body = `<p class="muted small">${T('sync_signed_out')}</p>
         <button class="btn primary" data-act="signin">${T('sync_signin')}</button>`;
     else {
-      const when = st.lastSync ? new Date(st.lastSync).toLocaleTimeString(KT.locale(), { hour: '2-digit', minute: '2-digit' }) : null;
+      const when = st.lastSync ? `<span data-ago="${esc(st.lastSync)}">${esc(agoText(st.lastSync))}</span>` : null;
       body = `<p class="small"><span class="dot ${st.status === 'error' ? 'err' : st.status === 'syncing' ? 'busy' : 'ok'}"></span>${esc(T('sync_as', st.email || ''))}</p>
         <p class="muted small">${st.status === 'syncing' ? T('sync_syncing') : when ? T('sync_last', when) : T('sync_never')}</p>
         ${st.error ? `<p class="small err-text">${esc(st.error)}</p>` : ''}
@@ -582,6 +583,49 @@ window.KT = window.KT || {};
     }
     return `<h2>${T('sync_h')}</h2><p class="muted small">${T('sync_desc')}</p>${body}`;
   }
+
+  function agoSec(iso) { return Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000)); }
+  function agoText(iso) { return T('ago', agoSec(iso)); }
+
+  // Small always-visible sync status pill (top-right). Tap = sync now.
+  const STALE_SEC = 10 * 60;
+  function renderSyncChip() {
+    let chip = document.getElementById('syncChip');
+    if (!chip) {
+      chip = document.createElement('button');
+      chip.id = 'syncChip';
+      chip.className = 'sync-chip';
+      chip.onclick = () => {
+        const st = KT.sync.state();
+        if (st.status === 'signed-out') return go('settings');
+        KT.sync.syncNow();
+      };
+      document.body.appendChild(chip);
+    }
+    const st = KT.sync ? KT.sync.state() : { status: 'unconfigured' };
+    const hiddenView = ['call', 'cards'].includes(current);
+    if (hiddenView || ['unconfigured', 'local-file', 'off'].includes(st.status)) { chip.hidden = true; return; }
+    chip.hidden = false;
+    let cls = 'ok', label = '', title = T('chip_tap');
+    if (st.status === 'syncing') { cls = 'busy'; label = T('chip_syncing'); }
+    else if (st.status === 'error') { cls = 'err'; label = T('chip_error'); title = st.error || ''; }
+    else if (st.status === 'signed-out') { cls = 'off'; label = T('chip_signin'); }
+    else if (st.lastSync) {
+      const s = agoSec(st.lastSync);
+      cls = s > STALE_SEC ? 'stale' : 'ok';
+      label = T('chip_synced', T('ago', s));
+      if (s > STALE_SEC) title = T('chip_stale');
+    } else { cls = 'stale'; label = T('sync_never'); }
+    chip.className = 'sync-chip ' + cls;
+    chip.title = title;
+    chip.innerHTML = `<span class="dot ${cls}"></span><span>${esc(label)}</span><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>`;
+  }
+  // Refresh every second: chip + any "x seconds ago" labels on screen
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    if (KT.sync) renderSyncChip();
+    document.querySelectorAll('[data-ago]').forEach(n => { n.textContent = agoText(n.dataset.ago); });
+  }, 1000);
 
   /* ---------------- the live call ---------------- */
   async function startCall(p) {
@@ -832,6 +876,7 @@ window.KT = window.KT || {};
       KT.sync.onChange(() => {
         const card = $('#syncCard');
         if (card) card.innerHTML = syncCardHTML();
+        renderSyncChip();
       });
       // After a sync brings in new data, refresh screens that only display data
       KT.onSynced = () => {
