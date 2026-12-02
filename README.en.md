@@ -122,6 +122,7 @@ Let's start: please ask me those 3 questions first.
 | Interviewer | **Alex Morgan**: PM / product role interview | **田中さん**: PM interview at a Japanese company (interview keigo) |
 | Café staff | **Riley**: ordering and small talk | **まみさん**: café staff in Osaka (female voice) |
 | Traveler / Local | **Casey**: a traveler visiting Japan | **中村さん**: a local in an onsen town or at a shrine |
+| Girlfriend | **Mia**: sweet everyday couple chat (female voice) | **ゆい**: casual chat about your day and dates (female voice) |
 | Client | **Dr. Taylor**: physician adopting medical AI | **山本先生**: hospital physician (business keigo) |
 
 The Coworker, Interviewer and Client partners use the **background** you enter in Settings, so the conversation fits your real experience.
