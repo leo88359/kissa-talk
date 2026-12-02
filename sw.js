@@ -1,5 +1,5 @@
 /* Kissa Talk service worker — network first, cache fallback (so updates show up right away) */
-const CACHE = 'kissa-talk-v11';
+const CACHE = 'kissa-talk-v12';
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/roles.js', './js/i18n.js', './js/store.js', './js/firebase-config.js', './js/native.js', './js/sync.js', './js/audio.js', './js/live.js', './js/gemini.js', './js/app.js', './js/review.js',

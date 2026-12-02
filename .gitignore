@@ -5,3 +5,5 @@ android-app/android/
 android-app/out/
 android-app/package-lock.json
 android-app/signing/
+private/
+kissa-personas*.json

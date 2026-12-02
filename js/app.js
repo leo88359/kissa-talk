@@ -484,6 +484,19 @@ window.KT = window.KT || {};
           <button class="icon-btn sm" data-del-mem="${esc(m.id)}" aria-label="Delete">${ICON.close}</button></div>`).join('') || `<p class="muted small">${T('nothing_yet')}</p>`}</div>
       </section>
 
+      <details class="card form fade persona-card">
+        <summary><h2 style="display:inline">${T('persona_h')}</h2></summary>
+        <p class="muted small">${T('persona_note')}</p>
+        ${['en', 'ja'].map(lg => `
+          <h3 class="persona-lang">${KT.lang(lg).native}</h3>
+          ${KT.lang(lg).roles.map(r => `
+            <label${langAttr(lg)}>${esc(r.name)} <small class="muted">${esc(KT.roleTitle(r))}</small>
+              <textarea class="input" rows="4" data-persona="${lg}:${r.id}" placeholder="${T('persona_ph')}">${esc((s.personas || {})[lg + ':' + r.id] || '')}</textarea></label>`).join('')}`).join('')}
+        <div class="btn-row"><button class="btn ghost" data-act="importPersonas">${T('persona_import')}</button></div>
+        <input type="file" id="personaFile" accept="application/json,.json" hidden>
+        <p class="small" id="personaResult"></p>
+      </details>
+
       <section class="card form fade" id="syncCard">${syncCardHTML()}</section>
 
       <section class="card form fade">
@@ -501,8 +514,18 @@ window.KT = window.KT || {};
       <p class="center small muted" id="saved"></p>
       <p class="center small muted">Kissa Talk · Phase 3</p>`;
 
+    function collectPersonas(base) {
+      const out = Object.assign({}, base || {});
+      document.querySelectorAll('[data-persona]').forEach(t => {
+        const v = t.value.trim();
+        if (v) out[t.dataset.persona] = v; else delete out[t.dataset.persona];
+      });
+      return out;
+    }
     function collect() {
-      return Object.assign(KT.store.getSettings(), {
+      const cur = KT.store.getSettings();
+      return Object.assign(cur, {
+        personas: collectPersonas(cur.personas),
         apiKey: $('#apiKey').value.trim(),
         userName: $('#userName').value.trim(),
         profile: $('#profile').value.trim(),
@@ -549,6 +572,26 @@ window.KT = window.KT || {};
         await KT.sync.signOut();
       } else if (act === 'syncnow') {
         KT.sync.syncNow();
+      } else if (act === 'importPersonas') {
+        const input = $('#personaFile');
+        input.onchange = async () => {
+          const f = input.files && input.files[0];
+          if (!f) return;
+          try {
+            const data = JSON.parse(await f.text());
+            const ps = data.personas || data;
+            const st = collect();
+            let n = 0;
+            for (const [k, v] of Object.entries(ps)) {
+              if (/^(en|ja):[a-z]+$/.test(k) && typeof v === 'string' && v.trim()) { st.personas[k] = v.trim(); n++; }
+            }
+            KT.store.saveSettings(st);
+            document.querySelectorAll('[data-persona]').forEach(t => { t.value = st.personas[t.dataset.persona] || ''; });
+            $('#personaResult').textContent = T('persona_imported', n);
+          } catch (err) { $('#personaResult').textContent = T('import_fail') + err.message; }
+          input.value = '';
+        };
+        input.click();
       } else if (act === 'import') {
         const input = $('#importFile');
         input.onchange = async () => {
@@ -671,6 +714,7 @@ window.KT = window.KT || {};
     const systemPrompt = KT.buildSystemPrompt({
       lang: p.lang, roleId: p.roleId, topic: p.topic, pace: p.pace, userName: s.userName, profile: s.profile,
       memory: s.useMemory === false ? '' : KT.store.memoryPrompt(12),
+      personality: (s.personas || {})[(p.lang || 'en') + ':' + p.roleId] || '',
       voiceGender: KT.VOICE_GENDER[voice]
     });
     c.live = new KT.LiveClient({

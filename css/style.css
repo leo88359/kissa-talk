@@ -408,3 +408,5 @@ body[data-view="call"] .view { padding-bottom: 24px; }
 .apk-tip{margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(78,102,80,.08)} .apk-tip a{color:var(--moss);font-weight:600}
 
 .keep-talking { display: block; margin: 6px auto 0; padding: 6px 16px; font-size: .9rem; }
+.persona-lang { margin: 14px 0 4px; font-family: var(--serif); font-size: 1rem; color: var(--moss); }
+.persona-card textarea { font-size: .92rem; }

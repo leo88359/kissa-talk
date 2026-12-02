@@ -117,6 +117,21 @@ KT.buildSystemPrompt = function (opts) {
       ' for the whole conversation: always keep the same single voice, and use speech style' + (ja ? ' (pronouns, sentence endings)' : '') + ' that fits.');
   }
   if (role.voiceStyle) lines.push('VOICE: ' + role.voiceStyle);
+  if (opts.personality) {
+    // Private personality written by the user (stored only on their devices / private cloud).
+    // Lines starting with "[NN%]" are used in about NN% of sessions (rolled once per conversation).
+    const kept = String(opts.personality).split('\n').map(l => {
+      const m = /^\s*\[(\d{1,3})%\]\s*(.*)$/.exec(l);
+      if (!m) return l;
+      return Math.random() * 100 < parseInt(m[1], 10) ? m[2] : null;
+    }).filter(l => l !== null && l.trim()).join('\n');
+    if (kept) {
+      lines.push('');
+      lines.push('YOUR PERSONALITY AND YOUR RELATIONSHIP WITH THE LEARNER (written by the learner in Chinese; follow it closely and stay in character the whole time):');
+      lines.push(kept);
+      lines.push('Keep romance and affection tasteful: flirting, blushing, teasing, hints and wanting closeness (holding hands, hugs, a kiss, cuddling) are fine, but never describe explicit sexual content.');
+    }
+  }
   lines.push('');
   lines.push('ABOUT THE LEARNER');
   lines.push('- Their name is ' + (opts.userName || 'the learner') + '. Native language: Chinese (Mandarin), from Taiwan.');
