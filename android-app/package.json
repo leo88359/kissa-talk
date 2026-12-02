@@ -1,0 +1,13 @@
+{
+  "name": "kissa-talk-android",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Android shell for Kissa Talk (loads https://leo88359.github.io/kissa-talk/)",
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/core": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.0.0"
+  }
+}

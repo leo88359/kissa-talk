@@ -1,2 +1,6 @@
 js/profile.local.js
 my-profile.txt
+android-app/node_modules/
+android-app/android/
+android-app/out/
+android-app/package-lock.json

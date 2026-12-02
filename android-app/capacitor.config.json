@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.leo88359.kissatalk",
+  "appName": "Kissa Talk",
+  "webDir": "www",
+  "server": {
+    "url": "https://leo88359.github.io/kissa-talk/",
+    "cleartext": false
+  },
+  "android": {
+    "backgroundColor": "#F4EEE3"
+  }
+}
