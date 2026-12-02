@@ -84,7 +84,7 @@ window.KT = window.KT || {};
     L.push('  "vocabulary": [{"term": "useful word or phrase", ' + (ja ? '"reading": "hiragana reading", ' : '') + '"meaning": "simple meaning in ' + (ja ? 'Japanese' : 'English') + '", "zh": "Traditional Chinese meaning", "example": "short natural example sentence"}],   // 3–6 items that would have helped in THIS conversation');
     L.push('  "hesitations": 0,   // estimated number of long pauses or fillers (' + (ja ? 'えっと, あの, うーん' : 'um, uh, like') + ') in the learner\'s speech');
     L.push('  "focus": "ONE concrete thing to focus on next time",');
-    L.push('  "memories": ["0–4 short facts about the learner\'s life, plans or preferences that they shared in this conversation, written in English, e.g. \'Went to Arima Onsen with a friend last weekend\'. Only things a friend would remember. Nothing about health, money or other sensitive matters. [] if none"]');
+    L.push('  "memories": ["0–4 short facts about the learner\'s life, plans or preferences that they shared in this conversation, written in English, e.g. \'Went hiking with a friend last weekend\'. Only things a friend would remember. Nothing about health, money or other sensitive matters. [] if none"]');
     L.push('}');
     L.push('Mistake categories (use exactly one of these strings): ' + (ja
       ? '助詞, 活用・時制, 敬語・丁寧さ, 語彙の選び方, 語順, 文末表現, 自然な言い方, その他'

@@ -11,6 +11,43 @@ Talk with AI partners by voice in real time, get a feedback report after every c
 
 ---
 
+## 🤖 Let your Claude walk you through setup
+
+Don't want to read everything? Click the copy button at the top-right of the block below, paste it into your own Claude (or another AI assistant), and it will guide you from start to finish.
+
+```text
+Please be my setup assistant and walk me step by step through getting started with "Kissa Talk", a web app (PWA) for free-talk English / Japanese speaking practice with an AI voice partner.
+
+[Project info]
+- GitHub: https://github.com/leo88359/kissa-talk
+- Live app: https://leo88359.github.io/kissa-talk/
+- Docs: README.md and SPEC.md in the repo. If you can browse the web, read them first.
+- Plain HTML / CSS / JS: no build step and nothing to install.
+- The AI runs on the Google Gemini API (the free tier is enough). The API key is stored only on the user's own device.
+
+[How to guide me]
+1. First ask me 3 questions:
+   (a) Will I use a computer (Windows / Mac), an Android phone, or both?
+   (b) Do I want to use the live app as it is, or fork it to my own GitHub (so I can customise partners and the interface)?
+   (c) Do I want to practise English, Japanese, or both?
+2. Based on my answers, give me only 1–2 steps at a time. Wait until I say "done" or describe a problem before moving on.
+3. Reply in the language I write in. Keep it simple and concrete: exactly what to click and what to type.
+
+[Steps to cover]
+- Get a free Gemini API key: go to https://aistudio.google.com/apikey and click Create API key. No credit card is needed. Remind me that on the free tier, Google may use the content to improve its products.
+- Open the app → Settings → paste the key → click Test connection → click Save.
+- In Settings, fill in my name and "background" (job, experience, goals) so the Interviewer, Coworker and Client partners fit my situation.
+- Phone: open the https address in Chrome → tap ⋮ → Add to Home screen. On a phone the microphone only works from the https address.
+- First conversation: choose a language → choose a partner, length and pace → tap Begin → allow the microphone. Headphones are recommended.
+- Show me how to use the feedback report, the Review tab (flashcards, recurring mistakes, weekly summary, level trend) and the Journal.
+- If I choose to fork: fork the repo → Settings → Pages → Deploy from a branch → main / (root) → get my own address. If I want to customise, tell me partners live in js/roles.js and interface text in js/i18n.js.
+- If something goes wrong, use the Troubleshooting section of the README (can't connect, "limit reached", the AI interrupting itself, the app not updating, and so on).
+
+Let's start: please ask me those 3 questions first.
+```
+
+---
+
 ## Contents
 1. [Features](#features)
 2. [Partners](#partners)
@@ -62,7 +99,7 @@ Talk with AI partners by voice in real time, get a feedback report after every c
 - **Word book:** every saved word with its memory strength. You can delete any of them.
 
 ### 🧠 Conversation memory
-- After each report, small things you shared (e.g. "went to Arima Onsen last weekend") are noted so partners can bring them up next time.
+- After each report, small things you shared (e.g. "went hiking last weekend") are noted so partners can bring them up next time.
 - Sensitive topics such as health or money are never kept.
 - View, delete or turn off memories in Settings.
 

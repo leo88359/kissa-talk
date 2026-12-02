@@ -93,7 +93,7 @@ window.KT = window.KT || {};
     view().innerHTML = `
       <header class="hero fade">
         <p class="eyebrow">${esc(new Date().toLocaleDateString(KT.locale(), { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
-        <h1>${T('hello', greeting(), esc(s.userName || 'friend'))}</h1>
+        <h1>${T('hello', greeting(), esc(s.userName || ''))}</h1>
         <p class="lede">${T('home_lede')}</p>
       </header>
 

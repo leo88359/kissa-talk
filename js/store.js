@@ -14,7 +14,7 @@ window.KT = window.KT || {};
     liveModel: 'gemini-3.8-live',
     hintModel: 'gemini-3.5-flash-lite',
     reportModel: 'gemini-3.8-flash',
-    userName: 'Tsung-Tse',
+    userName: '',         // personal default lives in js/profile.local.js (not uploaded)
     profile: '',          // filled with KT.DEFAULT_PROFILE on first load
     voiceMode: 'daily',   // 'daily' or a fixed voice name
     pace: 'auto',
@@ -33,6 +33,7 @@ window.KT = window.KT || {};
     getSettings() {
       const s = Object.assign({}, DEFAULT_SETTINGS, read(SETTINGS_KEY, {}));
       if (!s.profile) s.profile = KT.DEFAULT_PROFILE;
+      if (!s.userName && KT.DEFAULT_USER_NAME) s.userName = KT.DEFAULT_USER_NAME;
       return s;
     },
     saveSettings(s) { return write(SETTINGS_KEY, s); },

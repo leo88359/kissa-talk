@@ -8,7 +8,7 @@ window.KT = window.KT || {};
     en: {
       tab_home: 'Talk', tab_review: 'Review', tab_journal: 'Journal', tab_settings: 'Settings',
       g_late: 'Still up', g_morning: 'Good morning', g_afternoon: 'Good afternoon', g_evening: 'Good evening',
-      hello: (g, name) => `${g}, <em>${name}</em>.`,
+      hello: (g, name) => name ? `${g}, <em>${name}</em>.` : `${g}.`,
       home_lede: 'Pour a cup, take a breath, and just talk. Mistakes are welcome here.',
       key_title: 'One small step first', key_body: 'Add your free Gemini API key in Settings to start talking →',
       voice_today: 'Voice today', this_week: 'This week', streak: 'Streak', min: 'min',
@@ -100,7 +100,7 @@ window.KT = window.KT || {};
     ja: {
       tab_home: '会話', tab_review: '復習', tab_journal: '記録', tab_settings: '設定',
       g_late: '夜ふかしですね', g_morning: 'おはようございます', g_afternoon: 'こんにちは', g_evening: 'こんばんは',
-      hello: (g, name) => `${g}、<em>${name}</em>さん。`,
+      hello: (g, name) => name ? `${g}、<em>${name}</em>さん。` : `${g}。`,
       home_lede: 'コーヒーでも飲みながら、気軽に話しましょう。まちがえても大丈夫です。',
       key_title: 'まずはひとつだけ準備を', key_body: '設定で無料の Gemini API キーを入れると、会話をはじめられます →',
       voice_today: '今日の声', this_week: '今週', streak: '連続', min: '分',
