@@ -456,6 +456,10 @@ window.KT = window.KT || {};
             <option value="slow" ${s.pace === 'slow' ? 'selected' : ''}>${T('pace_slow')}</option>
             <option value="natural" ${s.pace === 'natural' ? 'selected' : ''}>${T('pace_natural')}</option>
           </select></label>
+        <label>${T('wait_label')} <small class="muted">${T('wait_note')}</small>
+          <select class="input" id="waitTime">
+            ${['normal', 'long', 'longer'].map(v => `<option value="${v}" ${(s.waitTime || 'long') === v ? 'selected' : ''}>${T('wait_' + v)}</option>`).join('')}
+          </select></label>
         <label>Default length
           <select class="input" id="duration">
             ${[[0, T('open')], [5, T('minutes_n', 5)], [10, T('minutes_n', 10)], [15, T('minutes_n', 15)]].map(([v, l]) => `<option value="${v}" ${s.duration === v ? 'selected' : ''}>${l}</option>`).join('')}
@@ -505,6 +509,7 @@ window.KT = window.KT || {};
         voiceMode: $('#voiceMode').value,
         pace: $('#pace').value,
         duration: parseInt($('#duration').value, 10),
+        waitTime: $('#waitTime').value,
         useMemory: $('#useMemory').checked,
         liveModel: $('#liveModel').value.trim() || 'gemini-3.8-live',
         hintModel: $('#hintModel').value.trim() || 'gemini-3.5-flash-lite',
@@ -670,7 +675,8 @@ window.KT = window.KT || {};
     });
     c.live = new KT.LiveClient({
       apiKey: s.apiKey, model: s.liveModel, voice, systemPrompt,
-      languageCodes: p.lang === 'ja' ? ['ja-JP'] : ['en-US']
+      languageCodes: p.lang === 'ja' ? ['ja-JP'] : ['en-US'],
+      pauseMs: ({ normal: 0, long: 1600, longer: 2600 })[s.waitTime || 'long']
     });
     c.live.onAudio = (b64, rate) => { c.audio && c.audio.play(b64, rate); };
     c.live.onUserText = (t) => addText('user', t);

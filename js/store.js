@@ -20,6 +20,7 @@ window.KT = window.KT || {};
     voiceMode: 'daily',   // 'daily' or a fixed voice name
     pace: 'auto',
     duration: 10,         // minutes, 0 = open-ended
+    waitTime: 'long',     // how long a pause means 'I finished talking': normal / long / longer
     subtitlesDefault: 'hidden'
   };
 

@@ -28,6 +28,11 @@ window.KT = window.KT || {};
           return await this.connect();
         } catch (err) {
           if (/API key|limit/i.test(err.message)) throw err;
+          if (this.opts.pauseMs) {
+            console.warn('Pause setting not accepted, retrying without it:', err.message);
+            this.opts.pauseMs = 0;
+            continue;
+          }
           if (this.opts.endTool !== false) {
             console.warn('End tool not accepted, retrying without it:', err.message);
             this.opts.endTool = false;
@@ -65,6 +70,13 @@ window.KT = window.KT || {};
             contextWindowCompression: { slidingWindow: {} },
             sessionResumption: this.resumeHandle ? { handle: this.resumeHandle } : {}
           };
+          if (this.opts.pauseMs) {
+            // Wait longer before deciding the learner has finished (learners pause mid-sentence).
+            setup.realtimeInputConfig = { automaticActivityDetection: {
+              endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
+              silenceDurationMs: this.opts.pauseMs
+            } };
+          }
           if (this.opts.endTool !== false) {
             setup.tools = [{ functionDeclarations: [{
               name: 'end_conversation',
