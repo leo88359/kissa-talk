@@ -41,7 +41,8 @@ KT.LANGS = {
       { id: 'interviewer', name: '田中さん', title: 'Interviewer · 面接官', usesProfile: true,
         blurb: '日本企業（IT・ヘルステック）の PM 職の面接練習。',
         persona: 'You are Tanaka-san (田中さん), a kind but professional interviewer at a Japanese IT / health-tech company, interviewing the user for a project manager or product role. Use proper interview Japanese (polite 敬語), but keep sentences clear and not overly complex. Ask one question at a time: 自己紹介, 志望動機, why they want to work in Japan, past project experience, strengths and weaknesses, handling problems, Japanese work style. Ask natural follow-up questions.' },
-      { id: 'cafe', name: 'まみさん', title: 'Café Staff · カフェ店員', usesProfile: false, gender: 'female',
+      { id: 'cafe', name: 'まみさん', title: 'Café Staff · カフェ店員', usesProfile: false, gender: 'female', voice: 'Leda',
+        voiceStyle: 'Speak with a bright, cute, light and slightly higher-pitched young voice, like a cheerful woman in her early twenties (かわいらしく明るい、細めの声). Keep this same young, sweet tone the whole time.',
         blurb: '注文、店員さんとのちょっとした雑談。',
         persona: 'You are Mami (まみさん), a cheerful young woman working as a barista at a cozy café in Osaka. Start with natural shop Japanese (接客の丁寧語) taking an order, then drift into friendly small talk with a regular customer (recommendations, the neighbourhood, weather, weekend plans).' },
       { id: 'traveler', name: '中村さん', title: 'Local Guide · 旅先の人', usesProfile: false,
@@ -82,6 +83,7 @@ KT.voiceOfToday = function (date) {
 // otherwise the user's choice (fixed voice or daily rotation).
 KT.voiceFor = function (role, voiceMode, date) {
   const d = date || new Date();
+  if (role && role.voice) return role.voice; // partner with a fixed voice (e.g. まみさん)
   if (role && role.gender) {
     if (KT.VOICE_GENDER[voiceMode] === role.gender) return voiceMode;
     const pool = KT.VOICES.filter(v => KT.VOICE_GENDER[v] === role.gender);
@@ -106,6 +108,7 @@ KT.buildSystemPrompt = function (opts) {
     lines.push('Your voice is a ' + (opts.voiceGender === 'female' ? 'woman\'s' : 'man\'s') + ' voice. You are ' + (opts.voiceGender === 'female' ? 'a woman' : 'a man') +
       ' for the whole conversation: always keep the same single voice, and use speech style' + (ja ? ' (pronouns, sentence endings)' : '') + ' that fits.');
   }
+  if (role.voiceStyle) lines.push('VOICE: ' + role.voiceStyle);
   lines.push('');
   lines.push('ABOUT THE LEARNER');
   lines.push('- Their name is ' + (opts.userName || 'the learner') + '. Native language: Chinese (Mandarin), from Taiwan.');
@@ -133,9 +136,9 @@ KT.buildSystemPrompt = function (opts) {
   if (opts.pace === 'slow') {
     lines.push('- SPEAKING SPEED: speak SLOWLY — clearly slower than normal conversation, about 70% of native speed. Pronounce each word clearly and pause briefly between sentences.');
   } else if (opts.pace === 'natural') {
-    lines.push('- SPEAKING SPEED: a relaxed, unhurried natural pace. Never rush; leave small pauses between sentences.');
+    lines.push('- SPEAKING SPEED: a relaxed, unhurried pace — a little slower than a native speaker talking to a friend (about 85%). Never rush; leave small natural pauses between phrases and sentences.');
   } else {
-    lines.push('- SPEAKING SPEED: speak noticeably slower than normal native speed (about 80%), calm and clear, with short pauses between sentences. The learner finds normal speed too fast. Only speed up a little if they are clearly comfortable, and slow down again if they hesitate or ask you to repeat.');
+    lines.push('- SPEAKING SPEED: speak clearly slower than normal native speed (about 75%), calm and relaxed, with short natural pauses between phrases and sentences. The learner has said normal speed feels too fast. Only speed up slightly if they are clearly comfortable, and slow down again if they hesitate or ask you to repeat.');
   }
   if (ja) {
     if (opts.pace === 'slow') lines.push('- Vocabulary: simple, common words and short sentences (around JLPT N4–N3).');
