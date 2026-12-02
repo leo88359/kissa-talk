@@ -682,7 +682,7 @@ window.KT = window.KT || {};
     c.live.onUserText = (t) => addText('user', t);
     c.live.onAiText = (t) => addText('ai', t);
     c.live.onTurnComplete = () => { checkGoodbye(c); c.cur = null; };
-    c.live.onEndRequest = () => finishSoon(c);
+    c.live.onEndRequest = () => endRequested(c);
     c.live.onInterrupted = () => { c.audio && c.audio.flush(); c.cur = null; };
     c.live.onError = (m) => setStatus(m);
     c.live.onClose = (info) => { if (c.active) { alert(info.reason); endCall('dropped'); } };
@@ -709,9 +709,13 @@ window.KT = window.KT || {};
     animateOrb();
   }
 
+  const HANGUL = /[\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uAC00-\uD7AF\uD7B0-\uD7FF]+/g;
   function addText(who, chunk) {
     const c = KT.call;
     if (!c || !c.active) return;
+    // Speech recognition sometimes mishears the learner as Korean. This app never uses Korean -> drop it.
+    chunk = String(chunk || '').replace(HANGUL, '');
+    if (!chunk.trim() && !(c.cur && c.cur.who === who)) return;
     // Transcription order isn't guaranteed: a late chunk of the learner's turn can arrive
     // just after the partner started replying. Attach it to the learner's line instead.
     if (who === 'user' && c.cur && c.cur.who === 'ai') {
@@ -772,34 +776,71 @@ window.KT = window.KT || {};
     for (let i = t.length - 1; i >= 0; i--) if (t[i].who === who) return t[i];
     return null;
   }
-  // Called when the partner finishes a turn: if they just said goodbye and the
-  // learner already said goodbye too (or time is almost up), end right after the audio.
+  // The learner's line right before the partner's current line.
+  function prevUser(c, ai) {
+    const t = c.session.transcript;
+    for (let i = t.indexOf(ai) - 1; i >= 0; i--) if (t[i].who === 'user') return t[i];
+    return null;
+  }
+  // A goodbye only counts near the END of a turn that isn't a question ("See you tomorrow at 7?" is a plan).
+  function endsWithBye(text, lang) {
+    const t = String(text || '').trim();
+    if (!t || /[?？]\s*$/.test(t)) return false;
+    return saysBye(t.slice(-40), lang);
+  }
+  // Called when the partner finishes a turn: end only when BOTH sides clearly said goodbye
+  // (or time is almost up and the partner said goodbye).
   function checkGoodbye(c) {
     if (!c || !c.active || c.ending) return;
     const ai = c.cur && c.cur.who === 'ai' ? c.cur : null;
-    if (!ai || !saysBye(ai.text, c.session.lang)) return;
-    const elapsed = (Date.now() - c.startedMs) / 1000;
-    if (elapsed < 60) return;
-    const user = lastText(c, 'user');
-    const userBye = user && (Date.now() - user.ts) < 60000 && saysBye(user.text, c.session.lang);
+    if (!ai || !endsWithBye(ai.text, c.session.lang)) return;
+    if ((Date.now() - c.startedMs) / 1000 < 60) return;
+    const user = prevUser(c, ai);
+    const userBye = user && saysBye(user.text, c.session.lang);
     if (userBye || c.wrapSent) finishSoon(c);
+  }
+  // The partner asked to end (end_conversation tool). Accept only if it makes sense.
+  function endRequested(c) {
+    if (!c || !c.active || c.ending) return false;
+    const user = lastText(c, 'user');
+    const userBye = user && (Date.now() - user.ts) < 45000 && saysBye(user.text, c.session.lang);
+    const userStop = user && (Date.now() - user.ts) < 45000 && /\b(stop|end|finish|that's all)\b|終わり|やめ|結束|不聊了/i.test(user.text);
+    if (userBye || userStop || c.wrapSent) { finishSoon(c); return true; }
+    return false;
   }
   function finishSoon(c) {
     if (!c || !c.active || c.ending) return;
     if ((Date.now() - c.startedMs) / 1000 < 30) return; // never end right at the start
     c.ending = true;
     setStatus(T('st_goodbye'));
+    showKeepTalking(c);
     const started = Date.now();
     let quietSince = 0;
     clearInterval(c.endTimer);
     c.endTimer = setInterval(() => {
       const playing = c.audio && c.audio.isPlaying();
       quietSince = playing ? 0 : (quietSince || Date.now());
-      // wait until the last words have finished playing (+ a short pause)
-      if ((quietSince && Date.now() - quietSince > 1200) || Date.now() - started > 15000) {
+      // wait until the last words have finished playing, plus a few seconds to tap "keep talking"
+      if ((quietSince && Date.now() - quietSince > 3500) || Date.now() - started > 20000) {
         clearInterval(c.endTimer); endCall('goodbye');
       }
     }, 300);
+  }
+  // "Keep talking" button shown while an automatic ending is counting down.
+  function showKeepTalking(c) {
+    const st = $('#status');
+    if (!st || $('#keepTalking')) return;
+    const b = document.createElement('button');
+    b.id = 'keepTalking'; b.className = 'btn ghost keep-talking';
+    b.textContent = T('keep_talking');
+    b.onclick = () => {
+      clearInterval(c.endTimer); c.endTimer = null;
+      c.ending = false; b.remove();
+      const planned = (c.session.plannedMin || 0) * 60;
+      if (planned && (Date.now() - c.startedMs) / 1000 >= planned - 45) { c.session.plannedMin = 0; c.wrapSent = false; } // continue open-ended
+      c.live.sendNote('(App note, not spoken by the learner: the learner wants to keep talking. Do not say goodbye. Continue the conversation naturally with a new easy question.)');
+    };
+    st.after(b);
   }
 
   function setStatus(text) { const n = $('#status'); if (n) n.textContent = text; }
@@ -823,9 +864,12 @@ window.KT = window.KT || {};
     if (planned && elapsed >= planned && !c.ending) {
       c.ending = true;
       setStatus(T('st_time_up'));
+      showKeepTalking(c);
       const started = Date.now();
+      let quietSince = 0;
       c.endTimer = setInterval(() => {
-        if (!c.audio.isPlaying() || Date.now() - started > 25000) { clearInterval(c.endTimer); endCall('time'); }
+        quietSince = c.audio.isPlaying() ? 0 : (quietSince || Date.now());
+        if ((quietSince && Date.now() - quietSince > 3500) || Date.now() - started > 25000) { clearInterval(c.endTimer); endCall('time'); }
       }, 700);
     }
   }

@@ -109,8 +109,10 @@ window.KT = window.KT || {};
           if (msg.toolCall && msg.toolCall.functionCalls) {
             const responses = [];
             for (const fc of msg.toolCall.functionCalls) {
-              if (fc.name === 'end_conversation') this.onEndRequest && this.onEndRequest();
-              responses.push({ id: fc.id, name: fc.name, response: { result: 'ok' } });
+              let ok = true;
+              if (fc.name === 'end_conversation') ok = this.onEndRequest ? this.onEndRequest() !== false : true;
+              responses.push({ id: fc.id, name: fc.name, response: ok ? { result: 'ok' }
+                : { result: 'not_ended', note: 'The learner has not said goodbye. Do not end or say goodbye; keep the conversation going.' } });
             }
             try { ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } })); } catch (e) {}
           }

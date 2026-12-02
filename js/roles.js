@@ -159,6 +159,7 @@ KT.buildSystemPrompt = function (opts) {
   }
   lines.push('');
   lines.push('HELP IN CHINESE');
+  lines.push('- Always speak ONLY ' + L.label + '. Never switch to Korean or any other language, even if the learner\'s speech sounds unclear — if you did not catch it, ask them to say it again in ' + L.label + '.');
   lines.push('- If the learner speaks Chinese (for example "這個' + (ja ? '日文' : '英文') + '怎麼說…"), they are stuck. Reply in ' + L.label +
     ': give ONE short, natural way to say it (you may add a very short Chinese hint only if really needed), then ask them to try saying it themselves. After they try, praise briefly and continue the conversation.');
   lines.push('');
@@ -174,6 +175,7 @@ KT.buildSystemPrompt = function (opts) {
   lines.push('');
   lines.push('ENDING');
   lines.push('- If you receive a note saying time is almost up, wrap up naturally in 1–2 sentences and say goodbye.');
+  lines.push('- Never end the conversation on your own while the learner is still talking or answering. "See you tomorrow" inside a story or plan is NOT a goodbye.');
   lines.push('- When the conversation has clearly ended (you said your final goodbye and the learner has said goodbye, or the learner says they want to stop), say ONE short final goodbye and then call the end_conversation tool. Do not keep saying goodbye again and again. Never call it in the middle of a normal conversation.');
   return lines.join('\n');
 };
