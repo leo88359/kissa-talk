@@ -675,7 +675,8 @@ window.KT = window.KT || {};
     c.live.onAudio = (b64, rate) => { c.audio && c.audio.play(b64, rate); };
     c.live.onUserText = (t) => addText('user', t);
     c.live.onAiText = (t) => addText('ai', t);
-    c.live.onTurnComplete = () => { c.cur = null; };
+    c.live.onTurnComplete = () => { checkGoodbye(c); c.cur = null; };
+    c.live.onEndRequest = () => finishSoon(c);
     c.live.onInterrupted = () => { c.audio && c.audio.flush(); c.cur = null; };
     c.live.onError = (m) => setStatus(m);
     c.live.onClose = (info) => { if (c.active) { alert(info.reason); endCall('dropped'); } };
@@ -752,6 +753,47 @@ window.KT = window.KT || {};
       box.appendChild(div);
     }
     box.scrollTop = box.scrollHeight;
+  }
+
+  // ---- Ending by goodbye (don't wait for the clock) ----
+  const BYE = {
+    en: /\b(good ?bye|bye(-| )?bye|bye|see you|see ya|take care|talk (to you )?(soon|later)|catch you later|have a (good|great|nice|lovely) (day|night|evening|weekend|one)|good ?night)\b/i,
+    ja: /(またね|また明日|またあした|また今度|またお越し|また来て|さようなら|さよなら|じゃあね|バイバイ|ばいばい|おやすみ|それでは失礼|では失礼|お疲れ様でした|おつかれさまでした)/
+  };
+  function saysBye(text, lang) { return !!text && (BYE[lang] || BYE.en).test(text); }
+  function lastText(c, who) {
+    const t = c.session.transcript;
+    for (let i = t.length - 1; i >= 0; i--) if (t[i].who === who) return t[i];
+    return null;
+  }
+  // Called when the partner finishes a turn: if they just said goodbye and the
+  // learner already said goodbye too (or time is almost up), end right after the audio.
+  function checkGoodbye(c) {
+    if (!c || !c.active || c.ending) return;
+    const ai = c.cur && c.cur.who === 'ai' ? c.cur : null;
+    if (!ai || !saysBye(ai.text, c.session.lang)) return;
+    const elapsed = (Date.now() - c.startedMs) / 1000;
+    if (elapsed < 60) return;
+    const user = lastText(c, 'user');
+    const userBye = user && (Date.now() - user.ts) < 60000 && saysBye(user.text, c.session.lang);
+    if (userBye || c.wrapSent) finishSoon(c);
+  }
+  function finishSoon(c) {
+    if (!c || !c.active || c.ending) return;
+    if ((Date.now() - c.startedMs) / 1000 < 30) return; // never end right at the start
+    c.ending = true;
+    setStatus(T('st_goodbye'));
+    const started = Date.now();
+    let quietSince = 0;
+    clearInterval(c.endTimer);
+    c.endTimer = setInterval(() => {
+      const playing = c.audio && c.audio.isPlaying();
+      quietSince = playing ? 0 : (quietSince || Date.now());
+      // wait until the last words have finished playing (+ a short pause)
+      if ((quietSince && Date.now() - quietSince > 1200) || Date.now() - started > 15000) {
+        clearInterval(c.endTimer); endCall('goodbye');
+      }
+    }, 300);
   }
 
   function setStatus(text) { const n = $('#status'); if (n) n.textContent = text; }

@@ -118,6 +118,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .avatar[data-role="interviewer"] { background: #E7DFD2; color: #6E5B3F; }
 .avatar[data-role="cafe"] { background: var(--clay-soft); color: var(--clay); }
 .avatar[data-role="traveler"] { background: #DDE7EA; color: #4D6D78; }
+.avatar[data-role="girlfriend"] { background: #F3DCDD; color: #A0525C; }
 .avatar[data-role="client"] { background: #EFE6CF; color: #8A6B2B; }
 
 /* role picker */

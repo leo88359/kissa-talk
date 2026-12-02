@@ -22,16 +22,25 @@ window.KT = window.KT || {};
     // Connect, locking speech recognition to the practice language when the model supports it.
     // If the model rejects the language setting, reconnect once without it.
     async connectSafe() {
-      try {
-        return await this.connect();
-      } catch (err) {
-        if (this.opts.languageCodes && !/API key|limit/i.test(err.message)) {
-          console.warn('Language lock not accepted, retrying without it:', err.message);
-          this.opts.languageCodes = null;
-          this.languageLockOff = true;
+      // Try with every option, then drop the optional ones (end tool, language lock) one by one.
+      for (;;) {
+        try {
           return await this.connect();
+        } catch (err) {
+          if (/API key|limit/i.test(err.message)) throw err;
+          if (this.opts.endTool !== false) {
+            console.warn('End tool not accepted, retrying without it:', err.message);
+            this.opts.endTool = false;
+            continue;
+          }
+          if (this.opts.languageCodes) {
+            console.warn('Language lock not accepted, retrying without it:', err.message);
+            this.opts.languageCodes = null;
+            this.languageLockOff = true;
+            continue;
+          }
+          throw err;
         }
-        throw err;
       }
     }
 
@@ -56,6 +65,12 @@ window.KT = window.KT || {};
             contextWindowCompression: { slidingWindow: {} },
             sessionResumption: this.resumeHandle ? { handle: this.resumeHandle } : {}
           };
+          if (this.opts.endTool !== false) {
+            setup.tools = [{ functionDeclarations: [{
+              name: 'end_conversation',
+              description: 'Ends the practice session. Call it only after both you and the learner have said goodbye (or the learner asked to stop), right after your one short final goodbye.'
+            }] }];
+          }
           ws.send(JSON.stringify({ setup }));
         };
 
@@ -78,6 +93,14 @@ window.KT = window.KT || {};
           if (msg.goAway) {
             // Server will close soon; we reconnect in onclose using the resume handle.
             this.goingAway = true;
+          }
+          if (msg.toolCall && msg.toolCall.functionCalls) {
+            const responses = [];
+            for (const fc of msg.toolCall.functionCalls) {
+              if (fc.name === 'end_conversation') this.onEndRequest && this.onEndRequest();
+              responses.push({ id: fc.id, name: fc.name, response: { result: 'ok' } });
+            }
+            try { ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } })); } catch (e) {}
           }
           const sc = msg.serverContent;
           if (sc) {
