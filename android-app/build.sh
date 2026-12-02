@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Signing key comes from GitHub Secrets (KISSA_KEYSTORE_B64 / KISSA_KEYSTORE_PASSWORD).
+# Signing key comes from GitHub Secrets: KISSA_KEYSTORE_B64 and KISSA_KEYSTORE_PASSWORD.
 # Builds the Kissa Talk APK (runs on GitHub Actions; needs Node 22, JDK 21, Android SDK).
 set -euo pipefail
 cd "$(dirname "$0")"
