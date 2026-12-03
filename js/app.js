@@ -47,6 +47,7 @@ window.KT = window.KT || {};
     end: '<svg viewBox="0 0 24 24"><path d="M3 14c5-4 13-4 18 0l-2 3-4-1v-2a10 10 0 0 0-6 0v2l-4 1z"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
     close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    plan: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8.5 14.5l2 2 4-4"/></svg>',
     review: '<svg viewBox="0 0 24 24"><rect x="4" y="7" width="13" height="13" rx="2"/><path d="M8 4h10a2 2 0 0 1 2 2v10"/></svg>',
     speaker: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>'
   };
@@ -497,6 +498,16 @@ window.KT = window.KT || {};
         <p class="small" id="personaResult"></p>
       </details>
 
+      <section class="card form fade">
+        <h2>${T('coach_h')}</h2>
+        <p class="muted small">${T('coach_desc')}</p>
+        <label>${T('coach_token')}<input class="input" id="ghToken" type="password" autocomplete="off" placeholder="github_pat_…" value="${esc(s.ghToken || '')}"></label>
+        <label>${T('coach_repo')}<input class="input" id="ghRepo" value="${esc(s.ghRepo || 'leo88359/study-coach')}"></label>
+        <details class="how"><summary>${T('coach_how')}</summary><ol>${T('coach_steps').map(x => `<li>${x}</li>`).join('')}</ol></details>
+        <button class="btn ghost" data-act="coachtest">${T('test')}</button>
+        <p class="small" id="coachResult"></p>
+      </section>
+
       <section class="card form fade" id="syncCard">${syncCardHTML()}</section>
 
       <section class="card form fade">
@@ -533,6 +544,8 @@ window.KT = window.KT || {};
         pace: $('#pace').value,
         duration: parseInt($('#duration').value, 10),
         waitTime: $('#waitTime').value,
+        ghToken: $('#ghToken').value.trim(),
+        ghRepo: $('#ghRepo').value.trim() || 'leo88359/study-coach',
         useMemory: $('#useMemory').checked,
         liveModel: $('#liveModel').value.trim() || 'gemini-3.8-live',
         hintModel: $('#hintModel').value.trim() || 'gemini-3.5-flash-lite',
@@ -572,6 +585,10 @@ window.KT = window.KT || {};
         await KT.sync.signOut();
       } else if (act === 'syncnow') {
         KT.sync.syncNow();
+      } else if (act === 'coachtest') {
+        KT.store.saveSettings(collect());
+        $('#coachResult').textContent = T('testing');
+        $('#coachResult').textContent = KT.planTest ? await KT.planTest() : '';
       } else if (act === 'importPersonas') {
         const input = $('#personaFile');
         input.onchange = async () => {
@@ -1020,7 +1037,7 @@ window.KT = window.KT || {};
       });
       // After a sync brings in new data, refresh screens that only display data
       KT.onSynced = () => {
-        if (['home', 'journal', 'review'].includes(current) && !(KT.call && KT.call.active)) {
+        if (['home', 'journal', 'review', 'plan'].includes(current) && !(KT.call && KT.call.active)) {
           const y = window.scrollY; VIEWS[current](); window.scrollTo(0, y);
         }
       };

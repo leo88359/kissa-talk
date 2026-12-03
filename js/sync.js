@@ -48,7 +48,7 @@ KT.syncMerge = (function () {
   }
 
   // Newer settings win field by field, but a filled-in value is never replaced by an empty one.
-  const KEEP_FILLED = ['apiKey', 'profile', 'userName'];
+  const KEEP_FILLED = ['apiKey', 'profile', 'userName', 'ghToken'];
   function settings(local, remote) {
     if (!remote) return local || {};
     if (!local) return remote;
