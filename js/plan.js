@@ -67,7 +67,7 @@ window.KT = window.KT || {};
 
   // Streak: consecutive days (ending today or yesterday) with at least one task done or partly done.
   function streak(checkins, today) {
-    const ok = d => { const c = checkins[d]; return c && Object.values(c.tasks || {}).some(v => v === 'done' || v === 'part'); };
+    const ok = d => { const c = checkins[d]; return c && ((c.extra && c.extra.length) || Object.values(c.tasks || {}).some(v => v === 'done' || v === 'part')); };
     let d = ok(today) ? today : addDays(today, -1), n = 0;
     while (ok(d)) { n++; d = addDays(d, -1); }
     return n;
@@ -75,8 +75,10 @@ window.KT = window.KT || {};
   function dayScore(c) {
     if (!c) return null;
     const v = Object.values(c.tasks || {});
-    if (!v.length) return null;
-    return v.reduce((a, x) => a + (x === 'done' ? 1 : x === 'part' ? .5 : 0), 0) / v.length;
+    const ex = (c.extra || []).length;
+    if (!v.length) return ex ? 1 : null;
+    const sc = v.reduce((a, x) => a + (x === 'done' ? 1 : x === 'part' ? .5 : 0), 0) / v.length;
+    return ex ? Math.max(sc, .5) : sc;
   }
 
   function kissaMinutesToday(today) {
@@ -90,12 +92,13 @@ window.KT = window.KT || {};
     const { token } = cfg();
     let c = cache();
     let pick = {}, feel = null, busy = false, msg = '';
+    let adding = false, exLang = 'en', exMin = 20, exText = '';
     const today = ymd();
 
     function render() {
       const fresh = c && c.today === today;
       const tasks = fresh && c.tasks && c.tasks.tasks || [];
-      const done = fresh && c.checkins && c.checkins[today];
+      const done = fresh && c.checkins && c.checkins[today] && c.checkins[today].tasks && Object.keys(c.checkins[today].tasks).length ? c.checkins[today] : null;
       const st = c.checkins ? streak(c.checkins, today) : 0;
       const todo = (c.state && c.state.todo) || [];
       view().innerHTML = `
@@ -124,6 +127,7 @@ window.KT = window.KT || {};
              <ul class="tasks"><li class="task must"><div class="tt"><span class="lg">★</span>${T('plan_fallback')}</div></li></ul>`}
           ${msg ? `<p class="small" style="margin-top:8px">${esc(msg)}</p>` : ''}
         </section>
+        ${token ? extraHTML() : ''}
         ${todo.length ? `<section class="card fade"><h2>${T('plan_todo')}</h2><ul class="chk">${todo.map((x, i) => {
           const on = !!(c.todoDone && c.todoDone[x]);
           return `<li><label><input type="checkbox" data-todo="${i}" ${on ? 'checked' : ''}><span>${esc(x)}</span></label></li>`;
@@ -131,6 +135,55 @@ window.KT = window.KT || {};
         <section class="card fade"><h2>${T('plan_grid')}</h2>${gridHTML()}
           <p class="small muted" style="margin-top:8px">${c.at ? T('plan_updated', new Date(c.at).toLocaleString(KT.locale())) : ''}
           ${token ? ` · <a href="#" data-act="refresh">${T('plan_refresh')}</a>` : ''}</p></section>`;
+    }
+
+    function extraHTML() {
+      const ex = (c.checkins && c.checkins[today] && c.checkins[today].extra) || [];
+      const total = ex.reduce((a, x) => a + (+x.min || 0), 0);
+      return `<section class="card fade">
+        <div class="row-between"><h2>${T('plan_extra_h')}</h2>${total ? `<span class="pill">${T('plan_extra_total', total)}</span>` : ''}</div>
+        <p class="small muted" style="margin:0 0 6px">${T('plan_extra_p')}</p>
+        ${ex.length ? `<ul class="tasks">${ex.map((x, i) => `<li class="task"><div class="tt"><span class="lg ${esc(x.lang || '')}">${x.lang === 'ja' ? 'JA' : 'EN'}</span>${esc(x.text)}<small> · ${esc(x.min)}′</small>
+          <button class="x-del" data-delx="${i}" aria-label="${T('plan_extra_del')}">×</button></div></li>`).join('')}</ul>` : ''}
+        ${adding ? `<div class="exform">
+            <input class="input" id="exText" maxlength="80" placeholder="${T('plan_extra_ph')}" value="${esc(exText)}">
+            <div class="chips">${['en', 'ja'].map(l => `<button class="chip ${exLang === l ? 'on' : ''}" data-exlang="${l}">${l === 'en' ? T('plan_extra_en') : T('plan_extra_ja')}</button>`).join('')}</div>
+            <div class="chips">${[10, 15, 20, 30, 45, 60, 90].map(m => `<button class="chip soft ${exMin === m ? 'on' : ''}" data-exmin="${m}">${m}′</button>`).join('')}</div>
+            <div class="btn-row"><button class="btn primary" data-act="exsave" ${busy ? 'disabled' : ''}>${T('plan_extra_save')}</button><button class="btn ghost" data-act="excancel">${T('plan_extra_cancel')}</button></div>
+          </div>` : `<button class="btn ghost wide" data-act="exadd" style="margin-top:8px">＋ ${T('plan_extra_add')}</button>`}
+      </section>`;
+    }
+
+    // Read-modify-write today's entry in checkins/YYYY-MM.json (keeps anything already there).
+    async function updateToday(fn, message) {
+      const month = today.slice(0, 7);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const cur = await readJSON('checkins/' + month + '.json');
+        const data = cur.data || {};
+        data[today] = fn(Object.assign({}, data[today] || {}));
+        const w = await writeJSON('checkins/' + month + '.json', data, cur.sha, message);
+        if (!w.conflict) { c.checkins = Object.assign({}, c.checkins, data); saveCache(c); return true; }
+      }
+      throw new Error('GitHub conflict');
+    }
+
+    async function saveExtra() {
+      const el = document.getElementById('exText');
+      exText = (el ? el.value : exText).trim();
+      if (!exText) { msg = T('plan_extra_need'); return render(); }
+      busy = true; render();
+      try {
+        await updateToday(e => { e.extra = (e.extra || []).concat([{ text: exText, min: exMin, lang: exLang, at: new Date().toISOString() }]); e.src = e.src || 'app'; return e; },
+          'Extra study ' + today + ': ' + exText);
+        adding = false; exText = ''; msg = T('plan_extra_saved');
+      } catch (err) { msg = '✗ ' + err.message; }
+      busy = false; render();
+    }
+    async function delExtra(i) {
+      busy = true; render();
+      try { await updateToday(e => { e.extra = (e.extra || []).filter((_, k) => k !== i); return e; }, 'Remove extra study ' + today); }
+      catch (err) { msg = '✗ ' + err.message; }
+      busy = false; render();
     }
 
     function gridHTML() {
@@ -155,16 +208,11 @@ window.KT = window.KT || {};
       const tasks = (c.tasks && c.tasks.tasks) || [];
       if (!tasks.every(t => pick[t.id])) { msg = T('plan_pick_all'); return render(); }
       busy = true; msg = ''; render();
-      const month = today.slice(0, 7);
       const mins = kissaMinutesToday(today);
       try {
-        for (let attempt = 0; attempt < 3; attempt++) {
-          const cur = await readJSON('checkins/' + month + '.json');
-          const data = cur.data || {};
-          data[today] = { tasks: pick, feel: feel || 'ok', kissaMin: mins, at: new Date().toISOString(), src: 'app' };
-          const w = await writeJSON('checkins/' + month + '.json', data, cur.sha, 'Check-in ' + today + ' (Kissa Talk)');
-          if (!w.conflict) { c.checkins = Object.assign({}, c.checkins, data); saveCache(c); msg = T('plan_thanks'); break; }
-        }
+        await updateToday(e => Object.assign(e, { tasks: pick, feel: feel || 'ok', kissaMin: mins, at: new Date().toISOString(), src: 'app' }),
+          'Check-in ' + today + ' (Kissa Talk)');
+        msg = T('plan_thanks');
       } catch (e) { msg = '✗ ' + e.message; }
       busy = false; render();
     }
@@ -182,8 +230,15 @@ window.KT = window.KT || {};
     }
 
     view().onclick = (e) => {
-      const t = e.target.closest('[data-act],[data-task],[data-feel]');
+      const t = e.target.closest('[data-act],[data-task],[data-feel],[data-exlang],[data-exmin],[data-delx]');
       if (!t) return;
+      const keep = () => { const el = document.getElementById('exText'); if (el) exText = el.value; };
+      if (t.dataset.exlang) { keep(); exLang = t.dataset.exlang; return render(); }
+      if (t.dataset.exmin) { keep(); exMin = +t.dataset.exmin; return render(); }
+      if (t.dataset.delx != null) return delExtra(+t.dataset.delx);
+      if (t.dataset.act === 'exadd') { adding = true; render(); const el = document.getElementById('exText'); if (el) el.focus(); return; }
+      if (t.dataset.act === 'excancel') { adding = false; exText = ''; return render(); }
+      if (t.dataset.act === 'exsave') return saveExtra();
       if (t.dataset.task) { pick[t.dataset.task] = t.dataset.v; return render(); }
       if (t.dataset.feel) { feel = t.dataset.feel; return render(); }
       if (t.dataset.act === 'settings') return KT.go('settings');

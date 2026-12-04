@@ -454,3 +454,7 @@ body[data-view="call"] .view { padding-bottom: 24px; }
   .tabbar button.on span { display: inline; }
 }
 .plan-stats { margin-bottom: 18px; }
+
+.exform { display: grid; gap: 10px; margin-top: 10px; }
+.x-del { margin-left: auto; flex: none; width: 32px; height: 32px; border-radius: 50%; color: var(--muted); font-size: 1.2rem; line-height: 1; }
+.x-del:hover { background: var(--paper-2); color: var(--clay); }
