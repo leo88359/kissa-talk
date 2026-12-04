@@ -86,13 +86,51 @@ window.KT = window.KT || {};
       .reduce((a, s) => a + Math.round((s.durationSec || 0) / 60), 0);
   }
 
+  /* ---------- progress report for the coach (progress/kissa.json) ---------- */
+  function kissaReport() {
+    const all = (KT.store.getSessions() || []).slice().sort((a, b) => new Date(a.startedAt) - new Date(b.startedAt));
+    const since = Date.now() - 30 * 864e5;
+    const recent = all.filter(s => new Date(s.startedAt).getTime() >= since);
+    const out = { updatedAt: new Date().toISOString(), note: 'Written by Kissa Talk. Speaking levels are AI estimates from free-talk sessions.', langs: {} };
+    ['en', 'ja'].forEach(lang => {
+      const ss = all.filter(s => s.lang === lang);
+      const rs = recent.filter(s => s.lang === lang);
+      const cats = {};
+      rs.forEach(s => {
+        const r = s.report || {};
+        [...(r.grammar || []), ...(r.natural || [])].forEach(g => { const k = (g.category || 'Other').trim(); cats[k] = (cats[k] || 0) + 1; });
+      });
+      out.langs[lang] = {
+        sessionsTotal: ss.length,
+        last30: { sessions: rs.length, minutes: Math.round(rs.reduce((a, s) => a + (s.durationSec || 0), 0) / 60) },
+        levels: ss.filter(s => s.report && s.report.level && s.report.level.estimate).slice(-10)
+          .map(s => ({ date: ymd(new Date(s.startedAt)), level: s.report.level.estimate, note: s.report.level.note || '' })),
+        topMistakes: Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([category, count]) => ({ category, count })),
+        fluency: rs.filter(s => s.stats).slice(-5).map(s => ({ date: ymd(new Date(s.startedAt)), wpm: s.stats.wpm || null, fillers: s.stats.fillers || 0, longestTurn: s.stats.longest || null }))
+      };
+    });
+    return out;
+  }
+  async function pushProgress(force) {
+    const key = 'kt.plan.progressPushed';
+    const day = ymd();
+    try { if (!force && localStorage.getItem(key) === day) return; } catch (e) {}
+    const rep = kissaReport();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const cur = await readJSON('progress/kissa.json');
+      const w = await writeJSON('progress/kissa.json', rep, cur.sha, 'Kissa Talk progress ' + day);
+      if (!w.conflict) { try { localStorage.setItem(key, day); } catch (e) {} return; }
+    }
+  }
+  KT.planPushProgress = pushProgress;
+
   /* ---------- view ---------- */
   KT.VIEWS.plan = function () {
     const { view, esc } = U();
     const { token } = cfg();
     let c = cache();
     let pick = {}, feel = null, busy = false, msg = '';
-    let adding = false, exLang = 'en', exMin = 20, exText = '';
+    let adding = false, exLang = 'en', exMin = 20, exText = '', exScore = '';
     const today = ymd();
 
     function render() {
@@ -143,10 +181,11 @@ window.KT = window.KT || {};
       return `<section class="card fade">
         <div class="row-between"><h2>${T('plan_extra_h')}</h2>${total ? `<span class="pill">${T('plan_extra_total', total)}</span>` : ''}</div>
         <p class="small muted" style="margin:0 0 6px">${T('plan_extra_p')}</p>
-        ${ex.length ? `<ul class="tasks">${ex.map((x, i) => `<li class="task"><div class="tt"><span class="lg ${esc(x.lang || '')}">${x.lang === 'ja' ? 'JA' : 'EN'}</span>${esc(x.text)}<small> · ${esc(x.min)}′</small>
+        ${ex.length ? `<ul class="tasks">${ex.map((x, i) => `<li class="task"><div class="tt"><span class="lg ${esc(x.lang || '')}">${x.lang === 'ja' ? 'JA' : 'EN'}</span>${esc(x.text)}<small> · ${esc(x.min)}′${x.score ? ' · ' + esc(x.score) : ''}</small>
           <button class="x-del" data-delx="${i}" aria-label="${T('plan_extra_del')}">×</button></div></li>`).join('')}</ul>` : ''}
         ${adding ? `<div class="exform">
             <input class="input" id="exText" maxlength="80" placeholder="${T('plan_extra_ph')}" value="${esc(exText)}">
+            <input class="input" id="exScore" maxlength="30" placeholder="${T('plan_extra_score_ph')}" value="${esc(exScore)}">
             <div class="chips">${['en', 'ja'].map(l => `<button class="chip ${exLang === l ? 'on' : ''}" data-exlang="${l}">${l === 'en' ? T('plan_extra_en') : T('plan_extra_ja')}</button>`).join('')}</div>
             <div class="chips">${[10, 15, 20, 30, 45, 60, 90].map(m => `<button class="chip soft ${exMin === m ? 'on' : ''}" data-exmin="${m}">${m}′</button>`).join('')}</div>
             <div class="btn-row"><button class="btn primary" data-act="exsave" ${busy ? 'disabled' : ''}>${T('plan_extra_save')}</button><button class="btn ghost" data-act="excancel">${T('plan_extra_cancel')}</button></div>
@@ -170,12 +209,13 @@ window.KT = window.KT || {};
     async function saveExtra() {
       const el = document.getElementById('exText');
       exText = (el ? el.value : exText).trim();
+      const sc = document.getElementById('exScore'); exScore = (sc ? sc.value : exScore).trim();
       if (!exText) { msg = T('plan_extra_need'); return render(); }
       busy = true; render();
       try {
-        await updateToday(e => { e.extra = (e.extra || []).concat([{ text: exText, min: exMin, lang: exLang, at: new Date().toISOString() }]); e.src = e.src || 'app'; return e; },
+        await updateToday(e => { e.extra = (e.extra || []).concat([Object.assign({ text: exText, min: exMin, lang: exLang, at: new Date().toISOString() }, exScore ? { score: exScore } : {})]); e.src = e.src || 'app'; return e; },
           'Extra study ' + today + ': ' + exText);
-        adding = false; exText = ''; msg = T('plan_extra_saved');
+        adding = false; exText = ''; exScore = ''; msg = T('plan_extra_saved');
       } catch (err) { msg = '✗ ' + err.message; }
       busy = false; render();
     }
@@ -200,7 +240,7 @@ window.KT = window.KT || {};
     async function refresh() {
       if (!cfg().token) return render();
       msg = T('plan_loading'); render();
-      try { c = await load(); msg = ''; } catch (e) { msg = '✗ ' + e.message; }
+      try { c = await load(); msg = ''; pushProgress(false).catch(() => {}); } catch (e) { msg = '✗ ' + e.message; }
       render();
     }
 
@@ -213,6 +253,7 @@ window.KT = window.KT || {};
         await updateToday(e => Object.assign(e, { tasks: pick, feel: feel || 'ok', kissaMin: mins, at: new Date().toISOString(), src: 'app' }),
           'Check-in ' + today + ' (Kissa Talk)');
         msg = T('plan_thanks');
+        pushProgress(true).catch(() => {});
       } catch (e) { msg = '✗ ' + e.message; }
       busy = false; render();
     }
@@ -232,7 +273,7 @@ window.KT = window.KT || {};
     view().onclick = (e) => {
       const t = e.target.closest('[data-act],[data-task],[data-feel],[data-exlang],[data-exmin],[data-delx]');
       if (!t) return;
-      const keep = () => { const el = document.getElementById('exText'); if (el) exText = el.value; };
+      const keep = () => { const el = document.getElementById('exText'); if (el) exText = el.value; const sc = document.getElementById('exScore'); if (sc) exScore = sc.value; };
       if (t.dataset.exlang) { keep(); exLang = t.dataset.exlang; return render(); }
       if (t.dataset.exmin) { keep(); exMin = +t.dataset.exmin; return render(); }
       if (t.dataset.delx != null) return delExtra(+t.dataset.delx);
