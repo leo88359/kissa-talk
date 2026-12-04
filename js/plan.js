@@ -131,25 +131,55 @@ window.KT = window.KT || {};
     let c = cache();
     let pick = {}, feel = null, busy = false, msg = '';
     let adding = false, exLang = 'en', exMin = 20, exText = '', exScore = '';
-    const today = ymd();
+    const today = ymd();                          // real today (Taiwan time)
+    const hourTW = +new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date()) % 24;
+    // Just after midnight you are usually logging the day that just ended.
+    let day = hourTW < 5 ? addDays(today, -1) : today;
+    const dayTasks = {};                          // tasks/<date>.json for days other than today
 
-    function render() {
+    function scrollDays() {
+      const on = view().querySelector('.dchip.on');
+      if (on && on.parentElement) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.clientWidth + on.offsetWidth + 24;
+    }
+    function tasksFor(d) {
+      if (d === today) return (c && c.today === today && c.tasks) || null;
+      return dayTasks[d] === undefined ? null : dayTasks[d];
+    }
+    function dayLabel(d) {
+      if (d === today) return T('plan_d_today');
+      if (d === addDays(today, -1)) return T('plan_d_yday');
+      return d.slice(5).replace('-', '/');
+    }
+    function daysHTML() {
+      const ds = [];
+      for (let i = 6; i >= 0; i--) ds.push(addDays(today, -i));
+      const ck = c.checkins || {};
+      return `<div class="days" role="tablist">${ds.map(d => {
+        const has = ck[d] && ((ck[d].tasks && Object.keys(ck[d].tasks).length) || (ck[d].extra && ck[d].extra.length));
+        return `<button class="dchip ${d === day ? 'on' : ''}" data-day="${d}" role="tab" aria-selected="${d === day}">${dayLabel(d)}${has ? '<i>✓</i>' : ''}</button>`;
+      }).join('')}</div>`;
+    }
+
+    let render = function () {
       const fresh = c && c.today === today;
-      const tasks = fresh && c.tasks && c.tasks.tasks || [];
-      const done = fresh && c.checkins && c.checkins[today] && c.checkins[today].tasks && Object.keys(c.checkins[today].tasks).length ? c.checkins[today] : null;
+      const td = tasksFor(day);
+      const tasks = (td && td.tasks) || [];
+      const done = c.checkins && c.checkins[day] && c.checkins[day].tasks && Object.keys(c.checkins[day].tasks).length ? c.checkins[day] : null;
       const st = c.checkins ? streak(c.checkins, today) : 0;
       const todo = (c.state && c.state.todo) || [];
       view().innerHTML = `
         <h1 class="page-title fade">${T('plan_h')}</h1>
-        <p class="lede fade">${esc(fresh && c.tasks && c.tasks.note || T('plan_sub'))}</p>
+        <p class="lede fade">${esc(day === today && fresh && c.tasks && c.tasks.note || T('plan_sub'))}</p>
         ${!token ? `<section class="card fade"><h2>${T('plan_connect_h')}</h2><p class="small muted">${T('plan_connect_p')}</p>
           <button class="btn primary" data-act="settings">${T('plan_connect_btn')}</button></section>` : ''}
         <section class="stats plan-stats fade">
           <div class="stat"><b class="serif">${st}</b><span>${T('plan_streak')}</span></div>
           ${EXAMS.map(([n, d]) => `<div class="stat"><b class="serif">${Math.max(0, daysBetween(today, d))}</b><span>${T('plan_days_to', n)}</span></div>`).join('')}
         </section>
+        ${token ? daysHTML() : ''}
+        ${day !== today ? `<p class="small backlog">${T('plan_backlog', dayLabel(day))}</p>` : ''}
         <section class="card fade">
-          <div class="row-between"><h2>${T('plan_today')}</h2>${c.tasks && c.tasks.mode ? `<span class="pill">${esc(c.tasks.mode === 'light' ? T('plan_light') : T('plan_normal'))}</span>` : ''}</div>
+          <div class="row-between"><h2>${day === today ? T('plan_today') : T('plan_tasks_of', dayLabel(day))}</h2>${td && td.mode ? `<span class="pill">${esc(td.mode === 'light' ? T('plan_light') : T('plan_normal'))}</span>` : ''}</div>
           ${tasks.length ? `<ul class="tasks">${tasks.map(t => {
             const v = (done && done.tasks && done.tasks[t.id]) || pick[t.id];
             return `<li class="task ${t.must ? 'must' : ''}">
@@ -157,11 +187,11 @@ window.KT = window.KT || {};
               <div class="tri">${['done', 'part', 'skip'].map(k => `<button class="tb ${v === k ? 'on ' + k : ''}" data-task="${esc(t.id)}" data-v="${k}" ${done ? 'disabled' : ''}>${T('plan_' + k)}</button>`).join('')}</div>
             </li>`;
           }).join('')}</ul>
-          ${done ? `<p class="ok-line">✓ ${T('plan_checked')}</p>` : `
+          ${done ? `<p class="ok-line">✓ ${day === today ? T('plan_checked') : T('plan_checked_day', dayLabel(day))}</p>` : `
             <p class="small muted" style="margin:14px 0 6px">${T('plan_feel')}</p>
             <div class="chips">${['good', 'ok', 'tired'].map(k => `<button class="chip ${feel === k ? 'on' : ''}" data-feel="${k}">${T('plan_feel_' + k)}</button>`).join('')}</div>
             <button class="btn primary wide" data-act="submit" ${busy ? 'disabled' : ''} style="margin-top:14px">${busy ? T('plan_sending') : T('plan_submit')}</button>`}`
-          : `<p class="muted small">${token ? T('plan_no_tasks') : T('plan_no_token_tasks')}</p>
+          : `<p class="muted small">${!token ? T('plan_no_token_tasks') : day !== today ? (dayTasks[day] === undefined ? T('plan_loading') : T('plan_no_tasks_day')) : T('plan_no_tasks')}</p>
              <ul class="tasks"><li class="task must"><div class="tt"><span class="lg">★</span>${T('plan_fallback')}</div></li></ul>`}
           ${msg ? `<p class="small" style="margin-top:8px">${esc(msg)}</p>` : ''}
         </section>
@@ -176,10 +206,10 @@ window.KT = window.KT || {};
     }
 
     function extraHTML() {
-      const ex = (c.checkins && c.checkins[today] && c.checkins[today].extra) || [];
+      const ex = (c.checkins && c.checkins[day] && c.checkins[day].extra) || [];
       const total = ex.reduce((a, x) => a + (+x.min || 0), 0);
       return `<section class="card fade">
-        <div class="row-between"><h2>${T('plan_extra_h')}</h2>${total ? `<span class="pill">${T('plan_extra_total', total)}</span>` : ''}</div>
+        <div class="row-between"><h2>${day === today ? T('plan_extra_h') : T('plan_extra_h_day', dayLabel(day))}</h2>${total ? `<span class="pill">${T('plan_extra_total', total)}</span>` : ''}</div>
         <p class="small muted" style="margin:0 0 6px">${T('plan_extra_p')}</p>
         ${ex.length ? `<ul class="tasks">${ex.map((x, i) => `<li class="task"><div class="tt"><span class="lg ${esc(x.lang || '')}">${x.lang === 'ja' ? 'JA' : 'EN'}</span>${esc(x.text)}<small> · ${esc(x.min)}′${x.score ? ' · ' + esc(x.score) : ''}</small>
           <button class="x-del" data-delx="${i}" aria-label="${T('plan_extra_del')}">×</button></div></li>`).join('')}</ul>` : ''}
@@ -195,11 +225,11 @@ window.KT = window.KT || {};
 
     // Read-modify-write today's entry in checkins/YYYY-MM.json (keeps anything already there).
     async function updateToday(fn, message) {
-      const month = today.slice(0, 7);
+      const month = day.slice(0, 7);
       for (let attempt = 0; attempt < 3; attempt++) {
         const cur = await readJSON('checkins/' + month + '.json');
         const data = cur.data || {};
-        data[today] = fn(Object.assign({}, data[today] || {}));
+        data[day] = fn(Object.assign({}, data[day] || {}));
         const w = await writeJSON('checkins/' + month + '.json', data, cur.sha, message);
         if (!w.conflict) { c.checkins = Object.assign({}, c.checkins, data); saveCache(c); return true; }
       }
@@ -214,14 +244,14 @@ window.KT = window.KT || {};
       busy = true; render();
       try {
         await updateToday(e => { e.extra = (e.extra || []).concat([Object.assign({ text: exText, min: exMin, lang: exLang, at: new Date().toISOString() }, exScore ? { score: exScore } : {})]); e.src = e.src || 'app'; return e; },
-          'Extra study ' + today + ': ' + exText);
+          'Extra study ' + day + ': ' + exText);
         adding = false; exText = ''; exScore = ''; msg = T('plan_extra_saved');
       } catch (err) { msg = '✗ ' + err.message; }
       busy = false; render();
     }
     async function delExtra(i) {
       busy = true; render();
-      try { await updateToday(e => { e.extra = (e.extra || []).filter((_, k) => k !== i); return e; }, 'Remove extra study ' + today); }
+      try { await updateToday(e => { e.extra = (e.extra || []).filter((_, k) => k !== i); return e; }, 'Remove extra study ' + day); }
       catch (err) { msg = '✗ ' + err.message; }
       busy = false; render();
     }
@@ -237,6 +267,9 @@ window.KT = window.KT || {};
       }).join('')}</div><div class="hm-key small muted"><i class="l1"></i>${T('plan_k0')}<i class="l2"></i>${T('plan_k1')}<i class="l4"></i>${T('plan_k2')}</div>`;
     }
 
+    const _render = render;
+    render = function () { _render(); scrollDays(); };
+
     async function refresh() {
       if (!cfg().token) return render();
       msg = T('plan_loading'); render();
@@ -245,17 +278,34 @@ window.KT = window.KT || {};
     }
 
     async function submit() {
-      const tasks = (c.tasks && c.tasks.tasks) || [];
+      const td = tasksFor(day);
+      const tasks = (td && td.tasks) || [];
       if (!tasks.every(t => pick[t.id])) { msg = T('plan_pick_all'); return render(); }
       busy = true; msg = ''; render();
-      const mins = kissaMinutesToday(today);
+      const mins = kissaMinutesToday(day);
       try {
-        await updateToday(e => Object.assign(e, { tasks: pick, feel: feel || 'ok', kissaMin: mins, at: new Date().toISOString(), src: 'app' }),
-          'Check-in ' + today + ' (Kissa Talk)');
+        await updateToday(e => Object.assign(e, { tasks: pick, feel: feel || 'ok', kissaMin: mins, at: new Date().toISOString(), src: 'app' }, day !== today ? { late: true } : {}),
+          'Check-in ' + day + (day !== today ? ' (logged ' + today + ')' : '') + ' (Kissa Talk)');
         msg = T('plan_thanks');
         pushProgress(true).catch(() => {});
       } catch (e) { msg = '✗ ' + e.message; }
       busy = false; render();
+    }
+
+    async function selectDay(d) {
+      day = d; pick = {}; feel = null; msg = ''; adding = false;
+      render();
+      if (d !== today && dayTasks[d] === undefined && cfg().token) {
+        try {
+          const r = await readJSON('tasks/' + d + '.json');
+          dayTasks[d] = r.data;
+          if (d.slice(0, 7) !== today.slice(0, 7) && !Object.keys(c.checkins || {}).some(k => k.startsWith(d.slice(0, 7)))) {
+            const m = await readJSON('checkins/' + d.slice(0, 7) + '.json');
+            c.checkins = Object.assign({}, m.data || {}, c.checkins);
+          }
+        } catch (e) { dayTasks[d] = null; msg = '✗ ' + e.message; }
+        if (day === d) render();
+      }
     }
 
     async function toggleTodo(i, on) {
@@ -271,8 +321,9 @@ window.KT = window.KT || {};
     }
 
     view().onclick = (e) => {
-      const t = e.target.closest('[data-act],[data-task],[data-feel],[data-exlang],[data-exmin],[data-delx]');
+      const t = e.target.closest('[data-act],[data-task],[data-feel],[data-exlang],[data-exmin],[data-delx],[data-day]');
       if (!t) return;
+      if (t.dataset.day) return selectDay(t.dataset.day);
       const keep = () => { const el = document.getElementById('exText'); if (el) exText = el.value; const sc = document.getElementById('exScore'); if (sc) exScore = sc.value; };
       if (t.dataset.exlang) { keep(); exLang = t.dataset.exlang; return render(); }
       if (t.dataset.exmin) { keep(); exMin = +t.dataset.exmin; return render(); }
@@ -289,7 +340,8 @@ window.KT = window.KT || {};
     view().onchange = (e) => { const i = e.target.dataset && e.target.dataset.todo; if (i != null) toggleTodo(+i, e.target.checked); };
 
     render();
-    if (cfg().token && (!c.at || c.today !== today || Date.now() - new Date(c.at).getTime() > 60000)) refresh();
+    const boot = (cfg().token && (!c.at || c.today !== today || Date.now() - new Date(c.at).getTime() > 60000)) ? refresh() : Promise.resolve();
+    if (day !== today) boot.then(() => { const d = day; day = today; selectDay(d); });
   };
 
   // Settings: test the connection

@@ -6,6 +6,11 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.CancellationSignal;
+import android.speech.tts.TextToSpeech;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -31,6 +36,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
  *  - googleSignIn({serverClientId}) -> {idToken, email}: native Google sign-in
  *    (Google blocks OAuth inside WebViews, so the web layer signs in to Firebase
  *     with this ID token via signInWithCredential)
+ *  - speak({text, lang, rate}) / stopSpeaking(): Android text-to-speech (WebViews have no speechSynthesis voices)
  *  - info() -> {native: true, version}
  */
 @CapacitorPlugin(name = "KissaNative")
@@ -114,5 +120,54 @@ public class KissaNativePlugin extends Plugin {
                         call.reject(e.getClass().getSimpleName() + ": " + e.getMessage());
                     }
                 });
+    }
+
+    /* ---------- Text-to-speech ---------- */
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private final List<Runnable> ttsQueue = new ArrayList<>();
+
+    private void withTts(Runnable r) {
+        if (ttsReady && tts != null) { r.run(); return; }
+        ttsQueue.add(r);
+        if (tts != null) return;
+        tts = new TextToSpeech(getContext(), status -> {
+            ttsReady = status == TextToSpeech.SUCCESS;
+            List<Runnable> q = new ArrayList<>(ttsQueue);
+            ttsQueue.clear();
+            for (Runnable x : q) x.run();
+        });
+    }
+
+    @PluginMethod
+    public void speak(PluginCall call) {
+        final String text = call.getString("text", "");
+        final String lang = call.getString("lang", "en-US");
+        final float rate = call.getFloat("rate", 0.9f);
+        if (text == null || text.trim().isEmpty()) { call.resolve(); return; }
+        withTts(() -> {
+            if (!ttsReady || tts == null) { call.reject("tts_unavailable"); return; }
+            Locale loc = Locale.forLanguageTag(lang);
+            int res = tts.setLanguage(loc);
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                call.reject("lang_missing");
+                return;
+            }
+            tts.setSpeechRate(rate);
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kissa-" + System.currentTimeMillis());
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void stopSpeaking(PluginCall call) {
+        if (tts != null) tts.stop();
+        call.resolve();
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (tts != null) { tts.shutdown(); tts = null; ttsReady = false; }
+        super.handleOnDestroy();
     }
 }

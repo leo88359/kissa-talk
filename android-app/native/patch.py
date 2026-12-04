@@ -34,6 +34,8 @@ perms = [
     'android.permission.POST_NOTIFICATIONS',
 ]
 add = ''.join(f'    <uses-permission android:name="{p}" />\n' for p in perms if p not in s)
+if 'android.intent.action.TTS_SERVICE' not in s:
+    add += '    <queries>\n        <intent>\n            <action android:name="android.intent.action.TTS_SERVICE" />\n        </intent>\n    </queries>\n'
 s = s.replace('</manifest>', add + '</manifest>', 1)
 service = ('        <service android:name=".KissaForegroundService" android:exported="false"\n'
            '            android:foregroundServiceType="microphone|mediaPlayback" />\n')

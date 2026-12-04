@@ -235,15 +235,17 @@ window.KT = window.KT || {};
     const total = queue.length;
     let done = 0, flipped = false;
 
+    let speakErr = '';
     function speak(text) {
-      try {
-        if (!('speechSynthesis' in window)) return;
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = lang === 'ja' ? 'ja-JP' : 'en-US';
-        u.rate = 0.9;
-        speechSynthesis.speak(u);
-      } catch (e) {}
+      if (!KT.speak) return;
+      KT.speak(text, lang, 0.9).then(() => {
+        if (speakErr) { speakErr = ''; const el = document.getElementById('speakErr'); if (el) el.remove(); }
+      }).catch(err => {
+        speakErr = String(err && err.message || err) === 'lang_missing' ? T('tts_lang_missing', lang) : T('tts_none');
+        const el = document.getElementById('speakErr');
+        if (el) el.textContent = speakErr;
+        else { const p = document.createElement('p'); p.id = 'speakErr'; p.className = 'small muted tts-err'; p.textContent = speakErr; const f = view().querySelector('.flash'); if (f) f.after(p); }
+      });
     }
 
     function render() {
