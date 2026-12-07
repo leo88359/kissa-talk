@@ -53,14 +53,14 @@ window.KT = window.KT || {};
   };
 
   /* ---------------- navigation ---------------- */
-  let current = 'home';
+  let current = 'home', currentArg = null;
   function go(name, arg) {
     if (KT.call && KT.call.active && name !== 'call') {
       // Leaving a live call: ask, then the call ends and shows its summary.
       if (window.confirm(T('confirm_end'))) endCall('user');
       return;
     }
-    current = name;
+    current = name; currentArg = arg == null ? null : arg;
     document.body.dataset.view = name;
     applyUiLang();
     if (KT.sync) renderSyncChip();
@@ -153,7 +153,7 @@ window.KT = window.KT || {};
     return `<button class="row" data-session="${esc(s.id)}">
       <span class="avatar sm" data-role="${esc(r.id)}"${langAttr(s.lang)}>${esc(initials(r.name))}</span>
       <span class="row-main"><strong${langAttr(s.lang)}>${esc(r.name)} · ${esc(KT.roleTitle(r))}${s.topic ? ' · ' + esc(s.topic) : ''}</strong>
-      <small><span class="tag ${L.id}">${esc(KT.uiLang() === 'ja' ? (L.id === 'ja' ? '日本語' : '英語') : L.label)}</span>${s.report && s.report.level && s.report.level.estimate ? `<span class="tag lvl">${esc(s.report.level.estimate)}</span>` : ''} ${esc(fmtDate(s.startedAt))} · ${fmtTime(s.durationSec || 0)} · ${s.stats ? s.stats.words : 0} ${T('units_short', s.lang)}</small></span>
+      <small><span class="tag ${L.id}">${esc(KT.uiLang() === 'ja' ? (L.id === 'ja' ? '日本語' : '英語') : L.label)}</span>${s.report && s.report.level && s.report.level.estimate ? `<span class="tag lvl">${esc(s.report.level.estimate)}</span>` : ''}${!s.report && s.reportStatus === 'pending' ? `<span class="tag wait">${T('r_tag_pending')}</span>` : ''}${!s.report && s.reportStatus === 'error' ? `<span class="tag wait err">${T('r_tag_error')}</span>` : ''} ${esc(fmtDate(s.startedAt))} · ${fmtTime(s.durationSec || 0)} · ${s.stats ? s.stats.words : 0} ${T('units_short', s.lang)}</small></span>
     </button>`;
   }
 
@@ -308,7 +308,7 @@ window.KT = window.KT || {};
         <div><p class="label">${T('s_longest')}</p><p class="value serif">${st.longest || '–'}</p></div>
         <div><p class="label">${T('s_fillers')}</p><p class="value serif">${st.hesitations != null ? st.hesitations : (st.fillers != null ? st.fillers : '–')}</p></div>
       </section>
-      <div id="report"${langAttr(s.lang)}>${s.report ? reportHTML(s.report, s.lang) : reportPlaceholder(justEnded)}</div>
+      <div id="report"${langAttr(s.lang)}>${reportArea(s, justEnded)}</div>
       <details class="fade transcript-box">
         <summary><h2>${T('transcript')}</h2></summary>
         <div class="transcript static"${langAttr(s.lang)}>
@@ -324,10 +324,24 @@ window.KT = window.KT || {};
       if (!t) return;
       if (t.dataset.act === 'back') return go(justEnded ? 'home' : 'journal');
       if (t.dataset.act === 'again') return go('setup');
-      if (t.dataset.act === 'report') return generateReport(s, justEnded);
+      if (t.dataset.act === 'report') return KT.reports ? KT.reports.ensure(s.id) : generateReport(s, justEnded);
       if (t.dataset.act === 'delete' && confirm(T('confirm_delete'))) { KT.store.deleteSession(s.id); go('journal'); }
     };
-    if (justEnded && !s.report && !s.reportTried) generateReport(s, true);
+    if (justEnded && !s.report && !KT.reports && !s.reportTried) generateReport(s, true);
+  }
+
+  function reportArea(s, justEnded) {
+    if (s.report) return reportHTML(s.report, s.lang);
+    const busy = KT.reports && KT.reports.isRunning(s.id);
+    if (busy || (s.reportStatus === 'pending' && justEnded)) return `<section class="card brewing"><div class="cup"></div>
+      <p class="serif">${T('r_brewing')}</p><p class="muted small">${T('r_takes')} ${T('r_bg')}</p></section>`;
+    if (s.reportStatus === 'error') return `<section class="card notice"><strong>${T('r_fail')}</strong>
+      <span class="small">${esc(s.reportError || '')}</span><span class="small muted">${T('r_autoretry')}</span>
+      <button class="btn ghost" data-act="report">${T('r_retry')}</button></section>`;
+    if (s.reportStatus === 'pending') return `<section class="card brewing"><div class="cup"></div>
+      <p class="serif">${T('r_brewing')}</p><p class="muted small">${T('r_bg')}</p>
+      <button class="btn ghost" data-act="report">${T('r_retry')}</button></section>`;
+    return reportPlaceholder(justEnded);
   }
 
   function reportPlaceholder(justEnded) {
@@ -998,7 +1012,6 @@ window.KT = window.KT || {};
     try { c.audio && await c.audio.stop(); } catch (e) {}
     try { wakeLock && wakeLock.release(); } catch (e) {}
     wakeLock = null;
-    if (KT.native) KT.native.stopBackground();
 
     const s = c.session;
     s.transcript = s.transcript.filter(t => t.text.trim()).map(t => ({ who: t.who, text: t.text.trim(), at: t.at }));
@@ -1016,15 +1029,32 @@ window.KT = window.KT || {};
     s.endReason = reason;
     if (s.transcript.length) {
       KT.pendingAudio = wav ? { id: s.id, wav } : null;
+      s.reportStatus = 'pending';
       KT.store.saveSession(s);
+      if (wav && KT.reports) await KT.reports.saveRecording(s.id, wav);
       go('summary', s.id);
+      // Runs in the background: leaving this screen (or the app) doesn't stop it.
+      if (KT.reports) KT.reports.ensure(s.id); else generateReport(s, true);
     } else {
+      if (KT.native) KT.native.stopBackground();
       go('home');
     }
   }
 
   /* ---------------- boot ---------------- */
+  // Re-render whatever is on screen when a background report changes.
+  if (KT.reports) KT.reports.onChange(id => {
+    if ((current === 'summary' || current === 'session') && currentArg === id) {
+      const s = KT.store.getSession(id);
+      const box = $('#report');
+      if (s && box) { box.innerHTML = reportArea(s, current === 'summary'); }
+    } else if (current === 'journal' || current === 'review') {
+      if (!KT.reports.isRunning(id)) VIEWS[current]();
+    }
+  });
+
   function boot() {
+    setTimeout(() => KT.reports && KT.reports.retryPending(), 4000);
     document.querySelectorAll('.tabbar button').forEach(b => {
       b.onclick = () => go(b.dataset.go);
     });

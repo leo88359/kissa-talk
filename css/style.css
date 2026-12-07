@@ -468,3 +468,7 @@ body[data-view="cards"] .sync-chip, body[data-view="call"] .sync-chip { display:
 .dchip i { font-style: normal; margin-left: 4px; color: var(--moss); font-size: .8rem; }
 .dchip.on i { color: #F8F5EE; }
 .backlog { margin: 0 4px 10px; color: var(--clay); }
+.tag.wait { background: var(--honey-soft, #F3E6C8); color: #8A6A1F; }
+.tag.wait.err { background: var(--clay-soft); color: var(--clay); }
+.pron-note { cursor: pointer; border-bottom: 1px solid var(--line); padding: 10px 0; }
+.pron-note:last-child { border-bottom: 0; }

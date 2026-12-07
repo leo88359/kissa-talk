@@ -74,7 +74,10 @@ window.KT = window.KT || {};
       r_saved: n => `✓ ${n} saved to your word book`,
       r_no_grammar: 'No grammar problems worth mentioning. Nice!', r_no_natural: 'Your phrasing sounded natural.',
       r_pron_ok: 'Your pronunciation was easy to understand.',
-      r_pron_needs: 'Pronunciation feedback needs the recording, which is only available right after a conversation.',
+      r_pron_needs: 'No recording was available for this conversation, so there is no pronunciation feedback this time.',
+      r_bg: 'You can leave this screen — it keeps going in the background.', r_autoretry: 'It will retry automatically when you reopen the app.',
+      r_need_key: 'Add your Gemini API key in Settings.', r_tag_pending: 'Report…', r_tag_error: 'Report failed',
+      pron_h: 'Pronunciation notes', pron_sub: n => n + ' notes from your conversations', pron_empty: 'Pronunciation notes from your conversations will collect here.',
       r_by: (m, a) => 'Report by ' + m + (a ? ' · with your recording' : ''),
 
       journal: 'Journal', journal_sub: (n, m) => `${plural(n, 'conversation', 'conversations')} · ${m} minutes in total`,
@@ -206,7 +209,10 @@ window.KT = window.KT || {};
       r_saved: n => `✓ ${n}個を単語帳に保存しました`,
       r_no_grammar: '文法のミスはほとんどありませんでした。', r_no_natural: 'とても自然でした。',
       r_pron_ok: '発音は聞き取りやすかったです。',
-      r_pron_needs: '発音のフィードバックには録音が必要なので、会話の直後だけ表示されます。',
+      r_pron_needs: 'この会話は録音がなかったため、今回は発音のフィードバックがありません。',
+      r_bg: 'この画面を離れても大丈夫。バックグラウンドで続きます。', r_autoretry: 'アプリを開き直すと自動でもう一度試します。',
+      r_need_key: '設定で Gemini API キーを入力してください。', r_tag_pending: 'レポート作成中', r_tag_error: 'レポート失敗',
+      pron_h: '発音メモ', pron_sub: n => '会話から集めた発音メモ ' + n + ' 件', pron_empty: '会話の発音メモがここにたまっていきます。',
       r_by: (m, a) => m + ' によるレポート' + (a ? '・録音あり' : ''),
 
       journal: '記録', journal_sub: (n, m) => `会話 ${n}回・合計 ${m}分`,

@@ -118,6 +118,11 @@ window.KT = window.KT || {};
     const weekly = KT.store.getWeekly(lang);
     const patterns = mistakePatterns(sessions).slice(0, 6);
     const maxCount = patterns.length ? patterns[0].count : 1;
+    // Every pronunciation note ever given, newest first (kept as text in each session's report).
+    const pron = [];
+    sessions.slice().sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt)).forEach(x => {
+      ((x.report && x.report.pronunciation) || []).forEach(p => pron.push(Object.assign({ sid: x.id, at: x.startedAt }, p)));
+    });
     const points = sessions.slice().reverse()
       .filter(x => x.report && x.report.level && levelValue(x.report.level.estimate, lang) != null)
       .map(x => ({
@@ -170,6 +175,14 @@ window.KT = window.KT || {};
           </div>`).join('') : `<p class="muted small">${T('patterns_empty')}</p>`}
       </section>
 
+      <details class="card fade wordbook pronbook"${langAttr(lang)} ${pron.length && pron.length <= 6 ? 'open' : ''}>
+        <summary><span class="label">${T('pron_h')}</span> <span class="muted small">· ${T('pron_sub', pron.length)}</span></summary>
+        ${pron.map(p => `<div class="fix pron-note" data-open-session="${esc(p.sid)}">
+            <p class="better">${esc(p.word || '')}</p><p class="why">${esc(p.tip || '')}</p>${zhNote(p.zh)}
+            <p class="small muted">${esc(new Date(p.at).toLocaleDateString(KT.locale(), { day: 'numeric', month: 'short' }))}</p>
+          </div>`).join('') || `<p class="muted small">${T('pron_empty')}</p>`}
+      </details>
+
       <details class="card fade wordbook"${langAttr(lang)}>
         <summary><span class="label">${T('wordbook')}</span> <span class="muted small">· ${words.length}</span></summary>
         ${words.map(w => `<div class="word">
@@ -182,6 +195,8 @@ window.KT = window.KT || {};
 
     bindChart(points);
     view().onclick = async (e) => {
+      const os = e.target.closest('[data-open-session]');
+      if (os) return KT.go('session', os.dataset.openSession);
       const dw = e.target.closest('[data-del-word]');
       if (dw) { KT.store.deleteWord(dw.dataset.delWord); dw.closest('.word').remove(); return; }
       const t = e.target.closest('[data-lang],[data-act]');
