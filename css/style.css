@@ -472,3 +472,32 @@ body[data-view="cards"] .sync-chip, body[data-view="call"] .sync-chip { display:
 .tag.wait.err { background: var(--clay-soft); color: var(--clay); }
 .pron-note { cursor: pointer; border-bottom: 1px solid var(--line); padding: 10px 0; }
 .pron-note:last-child { border-bottom: 0; }
+
+/* plan: saved receipt + history */
+.receipt { background: var(--moss-soft); border: 1px solid #B9C8B4; border-radius: 14px; padding: 12px 14px; margin: 6px 0 4px; }
+.receipt p { margin: 0; }
+.rc-h { color: var(--moss); font-weight: 600; font-size: 1rem; }
+.rc-l { color: var(--ink-soft); font-size: .9rem; margin-top: 2px !important; }
+.rc-v { color: var(--moss); margin-top: 4px !important; }
+.st-row { margin-top: 8px; }
+.st { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: .86rem; font-weight: 600; background: var(--paper-2); color: var(--muted); white-space: nowrap; }
+.st.done { background: var(--moss); color: #F8F5EE; }
+.st.part { background: var(--honey); color: #fff; }
+.st.skip { background: var(--clay-soft); color: var(--clay); }
+.st.extra { background: #DCE6EE; color: #3F5F78; }
+.unsaved { margin: 12px 0 0; color: var(--clay); font-weight: 500; }
+.hist { list-style: none; margin: 4px 0 0; padding: 0; }
+.hday { padding: 12px 8px; border-bottom: 1px solid var(--line); cursor: pointer; border-radius: 10px; }
+.hday:last-child { border-bottom: 0; }
+.hday.on { background: var(--paper-2); }
+.hhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.hhead small { color: var(--muted); font-weight: 400; }
+.hsum { font-size: .82rem; white-space: nowrap; }
+.hsum.ok { color: var(--moss); font-weight: 600; }
+.hsum.no { color: var(--clay); }
+.htasks { list-style: none; margin: 6px 0 0; padding: 0; }
+.htasks li { display: flex; gap: 8px; align-items: flex-start; font-size: .88rem; line-height: 1.45; padding: 3px 0; color: var(--ink-soft); }
+.htasks .st { min-width: 24px; height: 22px; padding: 0 6px; font-size: .8rem; flex: none; }
+.hfeel { margin: 4px 0 0; }
+.hm i[data-day] { cursor: pointer; }
+.hm i.sel { box-shadow: 0 0 0 2px var(--ink); }

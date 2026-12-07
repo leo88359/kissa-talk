@@ -5,6 +5,7 @@ window.KT = window.KT || {};
   const U = () => KT.ui;
   const T = (...a) => KT.t(...a);
   const CACHE = 'kt.plan.cache.v1';
+  const TCACHE = 'kt.plan.tasks.v1';             // past days' tasks/<date>.json (they don't change)
   const TZ = 'Asia/Taipei';
   const EXAMS = [['TOEIC', '2027-02-21'], ['JLPT N1', '2027-07-04']];
 
@@ -135,7 +136,29 @@ window.KT = window.KT || {};
     const hourTW = +new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date()) % 24;
     // Just after midnight you are usually logging the day that just ended.
     let day = hourTW < 5 ? addDays(today, -1) : today;
-    const dayTasks = {};                          // tasks/<date>.json for days other than today
+    const dayTasks = loadTaskCache();             // tasks/<date>.json for days other than today
+    let editing = false;                          // re-opening a saved check-in to change it
+    let histN = 14, histBusy = false;
+    const verified = {};                          // day -> ISO time when the saved check-in was read back from GitHub
+
+    function loadTaskCache() { try { return JSON.parse(localStorage.getItem(TCACHE) || '{}'); } catch (e) { return {}; } }
+    function saveTaskCache() {
+      const keep = {};
+      Object.keys(dayTasks).filter(d => dayTasks[d] && d < today).sort().slice(-60).forEach(d => keep[d] = dayTasks[d]);
+      try { localStorage.setItem(TCACHE, JSON.stringify(keep)); } catch (e) {}
+    }
+    function fmtTime(iso) {
+      try { return new Date(iso).toLocaleString(KT.locale(), { timeZone: TZ, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return iso; }
+    }
+    function wd(d) {
+      const [y, m, dd] = d.split('-').map(Number);
+      return new Intl.DateTimeFormat(KT.locale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, dd)));
+    }
+    const ICON = { done: '✓', part: '△', skip: '✗' };
+    function stBadge(v, short) {
+      if (!v) return `<span class="st none">${short ? '—' : T('plan_st_none')}</span>`;
+      return `<span class="st ${v}">${ICON[v] || '?'}${short ? '' : ' ' + T('plan_' + v)}</span>`;
+    }
 
     function scrollDays() {
       const on = view().querySelector('.dchip.on');
@@ -153,6 +176,7 @@ window.KT = window.KT || {};
     function daysHTML() {
       const ds = [];
       for (let i = 6; i >= 0; i--) ds.push(addDays(today, -i));
+      if (!ds.includes(day)) ds.unshift(day);    // an older day opened from the history list
       const ck = c.checkins || {};
       return `<div class="days" role="tablist">${ds.map(d => {
         const has = ck[d] && ((ck[d].tasks && Object.keys(ck[d].tasks).length) || (ck[d].extra && ck[d].extra.length));
@@ -164,7 +188,9 @@ window.KT = window.KT || {};
       const fresh = c && c.today === today;
       const td = tasksFor(day);
       const tasks = (td && td.tasks) || [];
-      const done = c.checkins && c.checkins[day] && c.checkins[day].tasks && Object.keys(c.checkins[day].tasks).length ? c.checkins[day] : null;
+      const saved = c.checkins && c.checkins[day] && c.checkins[day].tasks && Object.keys(c.checkins[day].tasks).length ? c.checkins[day] : null;
+      const done = editing ? null : saved;
+      const unsaved = !done && tasks.some(t => pick[t.id]);
       const st = c.checkins ? streak(c.checkins, today) : 0;
       const todo = (c.state && c.state.todo) || [];
       view().innerHTML = `
@@ -177,20 +203,24 @@ window.KT = window.KT || {};
           ${EXAMS.map(([n, d]) => `<div class="stat"><b class="serif">${Math.max(0, daysBetween(today, d))}</b><span>${T('plan_days_to', n)}</span></div>`).join('')}
         </section>
         ${token ? daysHTML() : ''}
-        ${day !== today ? `<p class="small backlog">${T('plan_backlog', dayLabel(day))}</p>` : ''}
+        ${day !== today ? `<p class="small backlog">${T('plan_backlog', dayLabel(day))} <a href="#" data-day="${today}">${T('plan_back_today')}</a></p>` : ''}
         <section class="card fade">
           <div class="row-between"><h2>${day === today ? T('plan_today') : T('plan_tasks_of', dayLabel(day))}</h2>${td && td.mode ? `<span class="pill">${esc(td.mode === 'light' ? T('plan_light') : T('plan_normal'))}</span>` : ''}</div>
+          ${done ? receiptHTML(done, tasks) : ''}
           ${tasks.length ? `<ul class="tasks">${tasks.map(t => {
             const v = (done && done.tasks && done.tasks[t.id]) || pick[t.id];
             return `<li class="task ${t.must ? 'must' : ''}">
               <div class="tt"><span class="lg ${esc(t.lang || '')}">${t.lang === 'en' ? 'EN' : t.lang === 'ja' ? 'JA' : '★'}</span>${esc(t.text)}${t.min ? `<small> · ${esc(t.min)}′</small>` : ''}</div>
-              <div class="tri">${['done', 'part', 'skip'].map(k => `<button class="tb ${v === k ? 'on ' + k : ''}" data-task="${esc(t.id)}" data-v="${k}" ${done ? 'disabled' : ''}>${T('plan_' + k)}</button>`).join('')}</div>
+              ${done ? `<div class="st-row">${stBadge(done.tasks && done.tasks[t.id])}</div>`
+                : `<div class="tri">${['done', 'part', 'skip'].map(k => `<button class="tb ${v === k ? 'on ' + k : ''}" data-task="${esc(t.id)}" data-v="${k}">${T('plan_' + k)}</button>`).join('')}</div>`}
             </li>`;
           }).join('')}</ul>
-          ${done ? `<p class="ok-line">✓ ${day === today ? T('plan_checked') : T('plan_checked_day', dayLabel(day))}</p>` : `
+          ${done ? `<button class="btn ghost wide" data-act="edit" style="margin-top:12px">${T('plan_edit')}</button>` : `
             <p class="small muted" style="margin:14px 0 6px">${T('plan_feel')}</p>
             <div class="chips">${['good', 'ok', 'tired'].map(k => `<button class="chip ${feel === k ? 'on' : ''}" data-feel="${k}">${T('plan_feel_' + k)}</button>`).join('')}</div>
-            <button class="btn primary wide" data-act="submit" ${busy ? 'disabled' : ''} style="margin-top:14px">${busy ? T('plan_sending') : T('plan_submit')}</button>`}`
+            ${unsaved && !busy ? `<p class="unsaved small">● ${T('plan_unsaved', tasks.filter(t => pick[t.id]).length, tasks.length)}</p>` : ''}
+            <button class="btn primary wide" data-act="submit" ${busy ? 'disabled' : ''} style="margin-top:10px">${busy ? T('plan_sending') : editing ? T('plan_save_changes') : T('plan_submit')}</button>
+            ${editing ? `<button class="btn ghost wide" data-act="editcancel" style="margin-top:8px">${T('plan_extra_cancel')}</button>` : ''}`}`
           : `<p class="muted small">${!token ? T('plan_no_token_tasks') : day !== today ? (dayTasks[day] === undefined ? T('plan_loading') : T('plan_no_tasks_day')) : T('plan_no_tasks')}</p>
              <ul class="tasks"><li class="task must"><div class="tt"><span class="lg">★</span>${T('plan_fallback')}</div></li></ul>`}
           ${msg ? `<p class="small" style="margin-top:8px">${esc(msg)}</p>` : ''}
@@ -200,9 +230,76 @@ window.KT = window.KT || {};
           const on = !!(c.todoDone && c.todoDone[x]);
           return `<li><label><input type="checkbox" data-todo="${i}" ${on ? 'checked' : ''}><span>${esc(x)}</span></label></li>`;
         }).join('')}</ul></section>` : ''}
+        ${token ? historyHTML() : ''}
         <section class="card fade"><h2>${T('plan_grid')}</h2>${gridHTML()}
           <p class="small muted" style="margin-top:8px">${c.at ? T('plan_updated', new Date(c.at).toLocaleString(KT.locale())) : ''}
           ${token ? ` · <a href="#" data-act="refresh">${T('plan_refresh')}</a>` : ''}</p></section>`;
+    }
+
+    // A clear "this is what was saved" box shown once a day is checked in.
+    function receiptHTML(e, tasks) {
+      const n = k => tasks.filter(t => e.tasks && e.tasks[t.id] === k).length;
+      const ex = e.extra || [];
+      const v = verified[day];
+      return `<div class="receipt" role="status">
+        <p class="rc-h">✓ ${day === today ? T('plan_saved_h') : T('plan_saved_h_day', dayLabel(day))}</p>
+        <p class="rc-l">${e.at ? T('plan_saved_at', fmtTime(e.at)) : ''}${e.src === 'chat' ? ' · ' + T('plan_src_chat') : ''}${e.late ? ' · ' + T('plan_late') : ''}</p>
+        <p class="rc-l">${ICON.done} ${n('done')} · ${ICON.part} ${n('part')} · ${ICON.skip} ${n('skip')}
+          ${e.feel ? ' · ' + T('plan_feel_short') + ' ' + esc(T('plan_feel_' + e.feel)) : ''}${e.kissaMin ? ' · Kissa ' + esc(e.kissaMin) + '′' : ''}${ex.length ? ' · ' + T('plan_extra_n', ex.length) : ''}</p>
+        <p class="rc-v small">${v ? '☁︎ ' + T('plan_verified', fmtTime(v)) : v === false ? '⚠ ' + T('plan_verify_fail') : '☁︎ ' + T('plan_on_github')}</p>
+      </div>`;
+    }
+
+    // Past days, newest first: every task with what was picked, the feeling and extra study.
+    function historyHTML() {
+      const ck = c.checkins || {};
+      const rows = [];
+      for (let i = 0; i < histN; i++) {
+        const d = addDays(today, -i);
+        const td = d === today ? (c.today === today ? c.tasks : null) : dayTasks[d];
+        const e = ck[d];
+        if (!td && !e && d !== today) continue;
+        rows.push({ d, td, e });
+      }
+      const loading = histBusy ? `<p class="small muted">${T('plan_loading')}</p>` : '';
+      return `<section class="card fade"><h2>${T('plan_hist_h')}</h2>
+        <p class="small muted" style="margin:0 0 6px">${T('plan_hist_p')}</p>${loading}
+        <ul class="hist">${rows.map(({ d, td, e }) => {
+          const ts = (td && td.tasks) || [];
+          const got = e && e.tasks && Object.keys(e.tasks).length;
+          const ex = (e && e.extra) || [];
+          const s = dayScore(e);
+          const pct = s == null ? '' : Math.round(s * 100) + '%';
+          return `<li class="hday ${d === day ? 'on' : ''}" data-day="${d}">
+            <div class="hhead"><b>${d.slice(5).replace('-', '/')} <small>${esc(wd(d))}</small></b>
+              <span class="hsum ${got || ex.length ? 'ok' : 'no'}">${got ? '✓ ' + T('plan_logged') + (pct ? ' · ' + pct : '') : ex.length ? '＋ ' + T('plan_extra_only', ex.reduce((a, x) => a + (+x.min || 0), 0)) : T('plan_not_logged')}</span></div>
+            ${ts.length ? `<ul class="htasks">${ts.map(t => `<li>${stBadge(e && e.tasks && e.tasks[t.id], true)}<span>${esc(t.text)}</span></li>`).join('')}</ul>`
+              : got ? `<ul class="htasks">${Object.entries(e.tasks).map(([id, v]) => `<li>${stBadge(v, true)}<span>${esc(id)}</span></li>`).join('')}</ul>` : ''}
+            ${ex.length ? `<ul class="htasks">${ex.map(x => `<li><span class="st extra">＋</span><span>${esc(x.text)} · ${esc(x.min)}′${x.score ? ' · ' + esc(x.score) : ''}</span></li>`).join('')}</ul>` : ''}
+            ${e && e.feel ? `<p class="hfeel small muted">${T('plan_feel_short')} ${esc(T('plan_feel_' + e.feel))}${e.late ? ' · ' + T('plan_late') : ''}</p>` : ''}
+          </li>`;
+        }).join('')}</ul>
+        ${histN < 35 ? `<button class="btn ghost wide" data-act="more" style="margin-top:10px">${T('plan_hist_more')}</button>` : ''}
+      </section>`;
+    }
+
+    async function loadHistory() {
+      if (!cfg().token || histBusy) return;
+      const need = [];
+      for (let i = 1; i < histN; i++) { const d = addDays(today, -i); if (dayTasks[d] === undefined) need.push(d); }
+      const months = [...new Set(need.map(d => d.slice(0, 7)))].filter(m => !Object.keys(c.checkins || {}).some(k => k.startsWith(m)));
+      if (!need.length && !months.length) return;
+      histBusy = true; render();
+      try {
+        const res = await Promise.all(need.map(d => readJSON('tasks/' + d + '.json').then(r => r.data).catch(() => undefined)));
+        need.forEach((d, i) => { if (res[i] !== undefined) dayTasks[d] = res[i]; });
+        for (const m of months) {
+          const r = await readJSON('checkins/' + m + '.json').catch(() => ({ data: null }));
+          c.checkins = Object.assign({}, r.data || {}, c.checkins);
+        }
+        saveTaskCache();
+      } catch (e) {}
+      histBusy = false; render();
     }
 
     function extraHTML() {
@@ -263,7 +360,7 @@ window.KT = window.KT || {};
       return `<div class="hm">${days.map(d => {
         const s = dayScore(ck[d]);
         const lvl = s == null ? 0 : s >= .99 ? 4 : s >= .6 ? 3 : s > 0 ? 2 : 1;
-        return `<i class="l${lvl}${d === today ? ' today' : ''}" title="${d}"></i>`;
+        return `<i class="l${lvl}${d === today ? ' today' : ''}${d === day ? ' sel' : ''}" title="${d}" data-day="${d}" role="button"></i>`;
       }).join('')}</div><div class="hm-key small muted"><i class="l1"></i>${T('plan_k0')}<i class="l2"></i>${T('plan_k1')}<i class="l4"></i>${T('plan_k2')}</div>`;
     }
 
@@ -275,6 +372,7 @@ window.KT = window.KT || {};
       msg = T('plan_loading'); render();
       try { c = await load(); msg = ''; pushProgress(false).catch(() => {}); } catch (e) { msg = '✗ ' + e.message; }
       render();
+      loadHistory();
     }
 
     async function submit() {
@@ -284,16 +382,26 @@ window.KT = window.KT || {};
       busy = true; msg = ''; render();
       const mins = kissaMinutesToday(day);
       try {
-        await updateToday(e => Object.assign(e, { tasks: pick, feel: feel || 'ok', kissaMin: mins, at: new Date().toISOString(), src: 'app' }, day !== today ? { late: true } : {}),
-          'Check-in ' + day + (day !== today ? ' (logged ' + today + ')' : '') + ' (Kissa Talk)');
-        msg = T('plan_thanks');
+        const wasEdit = editing;
+        await updateToday(e => Object.assign(e, { tasks: Object.assign({}, pick), feel: feel || 'ok', kissaMin: mins, at: new Date().toISOString(), src: 'app' }, day !== today ? { late: true } : {}),
+          (wasEdit ? 'Edit check-in ' : 'Check-in ') + day + (day !== today ? ' (logged ' + today + ')' : '') + ' (Kissa Talk)');
+        editing = false;
+        msg = wasEdit ? T('plan_changed') : T('plan_thanks');
         pushProgress(true).catch(() => {});
+        // Read it back from GitHub so "saved" really means saved.
+        const d = day;
+        try {
+          const r = await readJSON('checkins/' + d.slice(0, 7) + '.json');
+          const e = r.data && r.data[d];
+          verified[d] = !!(e && tasks.every(t => e.tasks && e.tasks[t.id] === pick[t.id])) && new Date().toISOString();
+          if (r.data) c.checkins = Object.assign({}, c.checkins, r.data);
+        } catch (e) { verified[d] = false; }
       } catch (e) { msg = '✗ ' + e.message; }
       busy = false; render();
     }
 
     async function selectDay(d) {
-      day = d; pick = {}; feel = null; msg = ''; adding = false;
+      day = d; pick = {}; feel = null; msg = ''; adding = false; editing = false;
       render();
       if (d !== today && dayTasks[d] === undefined && cfg().token) {
         try {
@@ -323,7 +431,18 @@ window.KT = window.KT || {};
     view().onclick = (e) => {
       const t = e.target.closest('[data-act],[data-task],[data-feel],[data-exlang],[data-exmin],[data-delx],[data-day]');
       if (!t) return;
-      if (t.dataset.day) return selectDay(t.dataset.day);
+      if (t.dataset.day) {
+        e.preventDefault();
+        if (t.classList.contains('hday') || t.closest('.hm')) window.scrollTo({ top: 0, behavior: 'smooth' });
+        return selectDay(t.dataset.day);
+      }
+      if (t.dataset.act === 'edit') {
+        const s = c.checkins && c.checkins[day];
+        editing = true; pick = Object.assign({}, (s && s.tasks) || {}); feel = (s && s.feel) || null; msg = '';
+        return render();
+      }
+      if (t.dataset.act === 'editcancel') { editing = false; pick = {}; feel = null; return render(); }
+      if (t.dataset.act === 'more') { histN = 35; render(); return loadHistory(); }
       const keep = () => { const el = document.getElementById('exText'); if (el) exText = el.value; const sc = document.getElementById('exScore'); if (sc) exScore = sc.value; };
       if (t.dataset.exlang) { keep(); exLang = t.dataset.exlang; return render(); }
       if (t.dataset.exmin) { keep(); exMin = +t.dataset.exmin; return render(); }
@@ -340,6 +459,7 @@ window.KT = window.KT || {};
     view().onchange = (e) => { const i = e.target.dataset && e.target.dataset.todo; if (i != null) toggleTodo(+i, e.target.checked); };
 
     render();
+    if (cfg().token && c.at && c.today === today) loadHistory();
     const boot = (cfg().token && (!c.at || c.today !== today || Date.now() - new Date(c.at).getTime() > 60000)) ? refresh() : Promise.resolve();
     if (day !== today) boot.then(() => { const d = day; day = today; selectDay(d); });
   };
